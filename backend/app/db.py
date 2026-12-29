@@ -246,3 +246,28 @@ def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
+
+
+def fail_interrupted_runs(path: Path | str) -> int:
+    """Tutup sesi agen yang tertinggal berstatus 'running' karena server berhenti di tengah jalan."""
+    with session(path) as conn:
+        cur = conn.execute(
+            "UPDATE agent_runs SET status = 'failed', updated_at = ?, "
+            "error = 'Server berhenti saat agen masih bekerja. Silakan kirim ulang perintahnya.' "
+            "WHERE status = 'running'",
+            (now_iso(),),
+        )
+        return cur.rowcount
+
+
+def get_meta(conn: sqlite3.Connection, key: str, default: str = "") -> str:
+    row = conn.execute("SELECT value FROM app_meta WHERE key = ?", (key,)).fetchone()
+    return str(row["value"]) if row else default
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO app_meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )

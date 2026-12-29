@@ -44,9 +44,7 @@ class RunnerError(Exception):
         self.code = code
 
 
-def _check_summary_guardrails(
-    summary: str, facts: dict, has_pending_approvals: bool = False
-) -> list[str]:
+def _check_summary_guardrails(summary: str, facts: dict) -> list[str]:
     issues: list[str] = []
     bad_nums = guardrails.check_output({"summary": summary}, facts)
     if bad_nums:
@@ -54,7 +52,10 @@ def _check_summary_guardrails(
     bad_words = sorted({m.group(0).lower() for m in _UNETHICAL_RE.finditer(summary)})
     if bad_words:
         issues.append("Kata bernada tuduhan tidak diperbolehkan: " + ", ".join(bad_words))
-    false_claims = scope_guard.check_false_execution_claims(summary, has_pending_approvals)
+    closing = facts.get("propose_daily_closing") or {}
+    false_claims = scope_guard.check_false_execution_claims(
+        summary, closing_already_done=closing.get("status") == "sudah_ditutup"
+    )
     if false_claims:
         issues.extend(false_claims)
     if "```" in summary or summary.lstrip().startswith("{"):
@@ -455,14 +456,7 @@ class AgentRunner:
                             continue
 
                         # Jawaban akhir tanpa tool call -> periksa guardrail angka, etika, kejujuran HITL & format
-                        with db.session(self.settings.database_path) as conn:
-                            cur_pending = conn.execute(
-                                "SELECT COUNT(*) FROM approvals WHERE run_id = ? AND status = 'pending'",
-                                (run_id,),
-                            ).fetchone()[0]
-                        issues = _check_summary_guardrails(
-                            content_clean, facts, has_pending_approvals=bool(cur_pending > 0)
-                        )
+                        issues = _check_summary_guardrails(content_clean, facts)
                         if issues and not guardrail_retried:
                             guardrail_retried = True
                             self._log_step(

@@ -103,26 +103,152 @@ function renderActualChart() {
   });
 }
 
+let paymentSummaryStats = {
+  totalCount: 0,
+  totalAmount: 0,
+  cash: { label: "Tunai", count: 0, total: 0 },
+  qris: { label: "QRIS", count: 0, total: 0 },
+  transfer: { label: "Transfer", count: 0, total: 0 },
+};
+
+function normalizePaymentMethod(method) {
+  const raw = String(method || "").trim().toLowerCase();
+  if (raw === "tunai") return "Tunai";
+  if (raw.includes("transfer")) return "Transfer";
+  return "QRIS";
+}
+
+function buildDonutSlicePath(cx, cy, rOuter, rInner, startAngle, endAngle) {
+  const sweep = endAngle - startAngle;
+  if (sweep >= Math.PI * 2 - 0.0005) {
+    return [
+      `M ${cx - rOuter} ${cy}`,
+      `A ${rOuter} ${rOuter} 0 1 0 ${cx + rOuter} ${cy}`,
+      `A ${rOuter} ${rOuter} 0 1 0 ${cx - rOuter} ${cy} Z`,
+      `M ${cx - rInner} ${cy}`,
+      `A ${rInner} ${rInner} 0 1 1 ${cx + rInner} ${cy}`,
+      `A ${rInner} ${rInner} 0 1 1 ${cx - rInner} ${cy} Z`,
+    ].join(" ");
+  }
+  const largeArc = sweep > Math.PI ? 1 : 0;
+  const x1 = cx + rOuter * Math.cos(startAngle);
+  const y1 = cy + rOuter * Math.sin(startAngle);
+  const x2 = cx + rOuter * Math.cos(endAngle);
+  const y2 = cy + rOuter * Math.sin(endAngle);
+  const x3 = cx + rInner * Math.cos(endAngle);
+  const y3 = cy + rInner * Math.sin(endAngle);
+  const x4 = cx + rInner * Math.cos(startAngle);
+  const y4 = cy + rInner * Math.sin(startAngle);
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 ${largeArc} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
+function hideDonutTooltip() {
+  const svg = document.getElementById("paymentDonutSvg");
+  const tooltip = document.getElementById("donutTooltip");
+  if (svg) {
+    svg.classList.remove("has-hover");
+    svg.querySelectorAll(".donut-slice.is-hovered").forEach((el) => el.classList.remove("is-hovered"));
+  }
+  if (tooltip) {
+    tooltip.classList.remove("is-visible");
+    tooltip.setAttribute("aria-hidden", "true");
+  }
+}
+
+function showDonutTooltip(sliceEl) {
+  const key = sliceEl?.dataset?.sliceKey;
+  const info = key ? paymentSummaryStats[key] : null;
+  const svg = document.getElementById("paymentDonutSvg");
+  const tooltip = document.getElementById("donutTooltip");
+  if (!info || !svg || !tooltip) return;
+  svg.classList.add("has-hover");
+  svg.querySelectorAll(".donut-slice").forEach((el) => el.classList.toggle("is-hovered", el === sliceEl));
+  const pct = paymentSummaryStats.totalCount ? Math.round((info.count / paymentSummaryStats.totalCount) * 100) : 0;
+  tooltip.innerHTML = `
+    <div class="donut-tooltip__head">
+      <span class="dot" style="background:${info.color}"></span>
+      <b>${info.label}</b>
+      <span class="donut-tooltip__pct">${pct}%</span>
+    </div>
+    <div class="donut-tooltip__row"><span>Jumlah pesanan</span><b>${info.count} pesanan</b></div>
+    <div class="donut-tooltip__row"><span>Total pembayaran</span><b>${rupiah(info.total)}</b></div>`;
+  tooltip.classList.add("is-visible");
+  tooltip.setAttribute("aria-hidden", "false");
+}
+
 function renderPaymentSummary() {
   const today = dateInputKey(new Date());
   const rows = ownerTransactions().filter((transaction) => transaction.date === today);
-  const counts = { cash: 0, qris: 0, transfer: 0 };
+  const stats = {
+    totalCount: rows.length,
+    totalAmount: 0,
+    cash: { key: "cash", label: "Tunai", color: "#a82536", count: 0, total: 0 },
+    qris: { key: "qris", label: "QRIS", color: "#ff8e53", count: 0, total: 0 },
+    transfer: { key: "transfer", label: "Transfer bank", color: "#e8ddd7", count: 0, total: 0 },
+  };
   rows.forEach((transaction) => {
-    if (transaction.paymentMethod === "Tunai") counts.cash++;
-    else if (transaction.paymentMethod === "QRIS") counts.qris++;
-    else counts.transfer++;
+    const amount = Number(transaction.total || 0);
+    stats.totalAmount += amount;
+    const method = normalizePaymentMethod(transaction.paymentMethod);
+    if (method === "Tunai") { stats.cash.count++; stats.cash.total += amount; }
+    else if (method === "QRIS") { stats.qris.count++; stats.qris.total += amount; }
+    else { stats.transfer.count++; stats.transfer.total += amount; }
   });
+  paymentSummaryStats = stats;
   const share = (count) => rows.length ? `${Math.round(count / rows.length * 100)}%` : "0%";
-  document.getElementById("donutCount").textContent = rows.length;
-  document.getElementById("payTotal").textContent = rupiah(rows.reduce((sum, transaction) => sum + Number(transaction.total || 0), 0));
-  document.getElementById("paymentCashShare").textContent = share(counts.cash);
-  document.getElementById("paymentQrisShare").textContent = share(counts.qris);
-  document.getElementById("paymentTransferShare").textContent = share(counts.transfer);
-  const cashEnd = counts.cash / (rows.length || 1) * 100;
-  const qrisEnd = cashEnd + counts.qris / (rows.length || 1) * 100;
-  document.querySelector(".donut").style.background = rows.length
-    ? `conic-gradient(var(--maroon-2) 0 ${cashEnd}%, var(--pink) ${cashEnd}% ${qrisEnd}%, #e8ddd7 ${qrisEnd}% 100%)`
-    : "conic-gradient(#eee7e3 0 100%)";
+  document.getElementById("donutCount").textContent = stats.totalCount;
+  const donutLabel = document.querySelector(".donut-center small");
+  if (donutLabel) donutLabel.textContent = "pesanan";
+  document.getElementById("payTotal").textContent = rupiah(stats.totalAmount);
+  document.getElementById("paymentCashShare").textContent = share(stats.cash.count);
+  document.getElementById("paymentQrisShare").textContent = share(stats.qris.count);
+  document.getElementById("paymentTransferShare").textContent = share(stats.transfer.count);
+
+  const svg = document.getElementById("paymentDonutSvg");
+  if (!svg) return;
+  hideDonutTooltip();
+  if (!stats.totalCount) {
+    svg.innerHTML = `
+      <circle cx="70" cy="70" r="49" fill="none" stroke="#eee7e3" stroke-width="22" />
+      <circle cx="70" cy="70" r="60" fill="none" stroke="#1a1614" stroke-width="3" />
+      <circle cx="70" cy="70" r="38" fill="none" stroke="#1a1614" stroke-width="2.5" />`;
+    return;
+  }
+  const activeSlices = [stats.cash, stats.qris, stats.transfer].filter((s) => s.count > 0);
+  let angle = -Math.PI / 2;
+  svg.innerHTML = activeSlices.map((slice) => {
+    const sweep = (slice.count / stats.totalCount) * Math.PI * 2;
+    const endAngle = angle + sweep;
+    const pathD = buildDonutSlicePath(70, 70, 60, 38, angle, endAngle);
+    const mid = angle + sweep / 2;
+    const isFull = activeSlices.length === 1;
+    const dx = isFull ? "0" : (Math.cos(mid) * 5).toFixed(2);
+    const dy = isFull ? "0" : (Math.sin(mid) * 5).toFixed(2);
+    angle = endAngle;
+    return `<path class="donut-slice" tabindex="0" data-slice-key="${slice.key}" d="${pathD}" fill="${slice.color}" fill-rule="evenodd" stroke="#1a1614" stroke-width="2.5" stroke-linejoin="round" style="--pop-x:${dx}px;--pop-y:${dy}px;" aria-label="${slice.label}: ${slice.count} pesanan, ${rupiah(slice.total)}" />`;
+  }).join("");
+}
+
+const paymentDonutSvgEl = document.getElementById("paymentDonutSvg");
+if (paymentDonutSvgEl) {
+  paymentDonutSvgEl.addEventListener("pointerover", (e) => {
+    const slice = e.target.closest(".donut-slice[data-slice-key]");
+    if (slice) showDonutTooltip(slice);
+  });
+  paymentDonutSvgEl.addEventListener("focusin", (e) => {
+    const slice = e.target.closest(".donut-slice[data-slice-key]");
+    if (slice) showDonutTooltip(slice);
+  });
+  paymentDonutSvgEl.addEventListener("pointerleave", hideDonutTooltip);
+  paymentDonutSvgEl.addEventListener("focusout", (e) => {
+    if (!paymentDonutSvgEl.contains(e.relatedTarget)) hideDonutTooltip();
+  });
 }
 
 function renderOwnerSummary() {
@@ -200,13 +326,6 @@ function ownerUsers() {
   } catch (e) { return {}; }
 }
 
-function readAdminRecoveryRequests() {
-  try {
-    const requests = JSON.parse(localStorage.getItem("webkasir_admin_recovery_requests") || "[]");
-    return Array.isArray(requests) ? requests : [];
-  } catch (e) { return []; }
-}
-
 function readTransactionDeleteRequests() {
   try {
     const requests = JSON.parse(localStorage.getItem(TRANSACTION_DELETE_REQUESTS_KEY) || "[]");
@@ -272,114 +391,6 @@ async function approveTransactionDeleteRequest(requestId) {
     if (error) error.textContent = saveError.message || "Penghapusan belum tersinkron. Coba lagi saat server kasir terhubung.";
     if (button) button.disabled = false;
   }
-}
-
-function findOwnerRecoveryAccount(email) {
-  const normalized = String(email || "").toLowerCase();
-  const users = ownerUsers();
-  if (users[normalized] && !users[normalized].deleted) return { email: normalized, user: users[normalized] };
-  const historical = Object.entries(users).find(([currentEmail, user]) => !user.deleted && currentEmail.toLowerCase() !== normalized && Array.isArray(user.emailHistory) && user.emailHistory.some((entry) => String(entry.email || "").toLowerCase() === normalized));
-  if (historical) return { email: historical[0], user: historical[1] };
-  const demoUser = window.WebKasirAuth.demoUsers[normalized];
-  return demoUser?.role === "admin" ? { email: normalized, user: demoUser } : null;
-}
-
-function renderAdminRecoveryRequests() {
-  const panel = document.getElementById("adminRecoveryPanel");
-  const list = document.getElementById("adminRecoveryList");
-  if (!panel || !list) return;
-  const requests = readAdminRecoveryRequests().filter((request) => request.status === "pending").sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
-  panel.hidden = requests.length === 0;
-  const badge = document.getElementById("adminRecoveryBadge");
-  if (badge) badge.hidden = requests.length === 0;
-  document.getElementById("adminRecoveryCount").textContent = `${requests.length.toLocaleString("id-ID")} permintaan`;
-  list.innerHTML = requests.map((request) => {
-    const typeLabel = request.type === "pin" ? "Lupa PIN Admin" : request.type === "password" ? "Lupa kata sandi Admin" : "Perubahan akun Admin";
-    const time = request.requestedAt ? new Date(request.requestedAt).toLocaleString("id-ID") : "Waktu tidak diketahui";
-    return `<article class="employee-pending-card"><span class="employee-avatar">A</span><span class="employee-pending-identity"><b>${escapeEmployeeHtml(request.name || "Admin")} · ${typeLabel}</b><small>${escapeEmployeeHtml(request.email)} · ${time}</small></span><button type="button" class="owner-primary-btn" data-admin-recovery-review="${escapeEmployeeHtml(request.id)}">Tinjau</button><button type="button" class="admin-delete-btn" data-admin-recovery-reject="${escapeEmployeeHtml(request.id)}">Tolak</button></article>`;
-  }).join("");
-}
-
-function openOwnerRecoveryReview(requestId) {
-  const request = readAdminRecoveryRequests().find((item) => item.id === requestId && item.status === "pending");
-  if (!request) return;
-  const account = findOwnerRecoveryAccount(request.email);
-  if (!account || (request.type !== "account-change" && account.user.role !== "admin")) return showToast("Akun pemohon tidak ditemukan di akun aktif maupun riwayat emailnya.");
-  if (request.type === "account-change") {
-    const emailDetails = request.newEmail !== account.email ? `<div><small>Email baru</small><b>${escapeEmployeeHtml(request.newEmail)}</b></div>` : "";
-    const passwordDetails = `<div><small>Kata sandi</small><b>${request.newPasswordRecord ? "Kata sandi baru" : "Tidak ada ubahan"}</b></div>`;
-    const pinDetails = `<div><small>PIN Admin</small><b>${request.newPinRecord ? "PIN baru" : "Tidak ada ubahan"}</b></div>`;
-    renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog" role="dialog" aria-modal="true" aria-labelledby="ownerRecoveryTitle"><header class="owner-dialog-heading"><div><h2 id="ownerRecoveryTitle">Tinjau perubahan akun Admin</h2><p>Periksa perubahan sebelum menyetujuinya.</p></div></header><div class="admin-review-summary"><div><small>Nama saat ini</small><b>${escapeEmployeeHtml(account.user.name || request.oldName || "—")}</b></div><div><small>Nama baru</small><b>${escapeEmployeeHtml(request.newName || "—")}</b></div><div><small>Email saat ini</small><b>${escapeEmployeeHtml(account.email)}</b></div>${emailDetails}<div><small>Role saat ini</small><b>${escapeEmployeeHtml(account.user.role || request.oldRole || "—")}</b></div><div><small>Role baru</small><b>${escapeEmployeeHtml(request.newRole || "—")}</b></div>${passwordDetails}${pinDetails}</div><p class="admin-edit-note owner-admin-change-request-meta">Permintaan dari ${escapeEmployeeHtml(request.requestedBy || "Admin")} · ${request.requestedAt ? new Date(request.requestedAt).toLocaleString("id-ID") : "Waktu tidak diketahui"}</p><form id="ownerAdminRecoveryForm" data-recovery-id="${escapeEmployeeHtml(request.id)}" data-recovery-email="${escapeEmployeeHtml(account.email)}" data-recovery-type="account-change"><p class="owner-form-error" id="ownerRecoveryError" role="alert"></p><footer class="owner-dialog-actions"><button type="button" class="owner-outline-btn" data-owner-close>Batal</button><button type="submit" class="owner-primary-btn">Setujui perubahan akun</button></footer></form></section>`);
-    return;
-  }
-  const isPin = request.type === "pin";
-  const credentialLabel = isPin ? "PIN sementara" : "Kata sandi sementara";
-  renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog" role="dialog" aria-modal="true" aria-labelledby="ownerRecoveryTitle"><header class="owner-dialog-heading"><div><h2 id="ownerRecoveryTitle">Verifikasi pemulihan Admin</h2><p>Pastikan identitas Admin sudah diverifikasi sebelum menyimpan akses baru.</p></div></header><div class="admin-review-summary"><div><small>Nama Admin</small><b>${escapeEmployeeHtml(account.user.name || request.name || "Admin")}</b></div><div><small>Email</small><b>${escapeEmployeeHtml(account.email)}</b></div><div><small>Permintaan</small><b>${isPin ? "Lupa PIN" : "Lupa kata sandi"}</b></div></div><form id="ownerAdminRecoveryForm" data-recovery-id="${escapeEmployeeHtml(request.id)}" data-recovery-email="${escapeEmployeeHtml(account.email)}" data-recovery-type="${isPin ? "pin" : "password"}"><label class="owner-form-field">${credentialLabel}<input name="credential" type="password" ${isPin ? 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"' : 'minlength="6"'} autocomplete="new-password" required /></label><label class="owner-form-field">Ulangi ${credentialLabel.toLowerCase()}<input name="confirmation" type="password" ${isPin ? 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"' : 'minlength="6"'} autocomplete="new-password" required /></label><p class="admin-edit-note">Sampaikan ${credentialLabel.toLowerCase()} kepada Admin secara langsung setelah verifikasi.</p><p class="owner-form-error" id="ownerRecoveryError" role="alert"></p><footer class="owner-dialog-actions"><button type="button" class="owner-outline-btn" data-owner-close>Batal</button><button type="submit" class="owner-primary-btn">Setujui pemulihan</button></footer></form></section>`);
-}
-
-function escapeEmployeeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
-}
-
-function renderOwnerEmployees() {
-  const allAccounts = Object.entries(ownerUsers()).filter(([, user]) => user && !user.deleted);
-  const accounts = allAccounts.filter(([, user]) => user.role === "karyawan");
-  const pending = allAccounts.filter(([, user]) => ["karyawan", "admin"].includes(user.role) && user.approved === false);
-  const active = accounts.filter(([, user]) => user.approved !== false);
-  const transactions = ownerTransactions();
-  const employees = new Map();
-  const byEmail = new Map();
-  const byName = new Map();
-
-  active.forEach(([email, user]) => {
-    const employee = { email, name: user.name || email, orders: 0, sales: 0 };
-    employees.set(`email:${email.toLowerCase()}`, employee);
-    byEmail.set(email.toLowerCase(), employee);
-    byName.set(String(user.name || "").trim().toLowerCase(), employee);
-  });
-
-  transactions.forEach((transaction) => {
-    const email = String(transaction.employeeEmail || "").trim().toLowerCase();
-    const name = String(transaction.employee || "Karyawan").trim();
-    let employee = email ? byEmail.get(email) : null;
-    if (!email) employee = byName.get(name.toLowerCase());
-    if (!employee) return;
-    employee.orders += 1;
-    employee.sales += Number(transaction.total) || 0;
-  });
-
-  document.getElementById("employeeActiveCount").textContent = active.length.toLocaleString("id-ID");
-  document.getElementById("employeePendingCount").textContent = pending.length.toLocaleString("id-ID");
-  document.getElementById("employeeOrdersCount").textContent = transactions.length.toLocaleString("id-ID");
-  document.getElementById("employeePendingLabel").textContent = `${pending.length.toLocaleString("id-ID")} akun`;
-  document.getElementById("employeePendingList").innerHTML = pending.length ? pending.map(([email, user]) => {
-    const safeEmail = escapeEmployeeHtml(email);
-    const roleLabel = user.role === "admin" ? "Admin" : "Karyawan";
-    const safeName = escapeEmployeeHtml(user.name || `${roleLabel} baru`);
-    const initials = escapeEmployeeHtml(String(user.name || roleLabel).trim().split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase());
-    return `<article class="employee-pending-card"><span class="employee-avatar">${initials}</span><span class="employee-pending-identity"><b>${safeName}</b><small>${safeEmail} · ${roleLabel}</small></span><span class="employee-pending-status">Menunggu</span><button type="button" class="owner-primary-btn" data-approve-employee="${safeEmail}">Verifikasi</button><button type="button" class="admin-delete-btn" data-delete-owner-account="${safeEmail}">Hapus</button></article>`;
-  }).join("") : `<p class="employee-empty">Tidak ada akun baru yang menunggu verifikasi.</p>`;
-  renderTransactionDeleteRequests();
-  document.getElementById("employeeAccountRows").innerHTML = active.length ? active.map(([email, user]) => `
-    <tr><td><b>${escapeEmployeeHtml(user.name || "Karyawan")}</b></td><td>${escapeEmployeeHtml(email)}</td><td><span class="admin-active-status">Terverifikasi</span></td><td><button type="button" class="admin-delete-btn" data-delete-employee-account="${escapeEmployeeHtml(email)}">Hapus akun</button></td></tr>`).join("") : `<tr><td class="history-empty" colspan="4">Belum ada akun Karyawan yang terverifikasi.</td></tr>`;
-  renderAdminRecoveryRequests();
-
-  const leaderboard = [...employees.values()].sort((a, b) => b.orders - a.orders || b.sales - a.sales || a.name.localeCompare(b.name, "id"));
-  document.getElementById("employeeLeaderboardRows").innerHTML = leaderboard.length ? leaderboard.map((employee, index) => `
-    <tr><td><span class="employee-rank ${index < 3 ? `employee-rank-top employee-rank-${index + 1}` : ""}">${index + 1}</span></td><td><b>${escapeEmployeeHtml(employee.name)}</b>${employee.email ? `<small class="employee-email">${escapeEmployeeHtml(employee.email)}</small>` : ""}</td><td><b>${employee.orders.toLocaleString("id-ID")}</b></td><td><b>${rupiah(employee.sales)}</b></td></tr>`).join("") : `<tr><td class="history-empty" colspan="4">Belum ada karyawan atau transaksi tercatat.</td></tr>`;
-}
-
-function deleteOwnerAccount(email, allowedRoles) {
-  const normalizedEmail = String(email || "").toLowerCase();
-  const users = ownerUsers();
-  const user = users[normalizedEmail];
-  if (!user || !allowedRoles.includes(user.role)) return;
-  const roleLabel = user.role === "admin" ? "Admin" : "Karyawan";
-  if (!window.confirm(`Hapus akun ${roleLabel} ${user.name || normalizedEmail}? Akun tidak bisa masuk lagi. Riwayat transaksi tetap tersimpan.`)) return;
-  delete users[normalizedEmail];
-  localStorage.setItem("webkasir_users", JSON.stringify(users));
-  renderOwnerEmployees();
-  showToast(`Akun ${user.name || normalizedEmail} dihapus.`);
 }
 
 function dateInputKey(date) {
@@ -453,24 +464,74 @@ function renderStoreCash() {
   document.getElementById("storeCashOut").textContent = rupiah(cashOut);
 }
 
+let financeMethodFilter = "Semua";
+
 function renderFinance() {
   const transactions = readFinanceTransactions();
   const total = transactions.reduce((sum, transaction) => sum + transaction.total, 0);
-  const cash = transactions.filter((transaction) => transaction.paymentMethod === "Tunai");
-  const noncash = transactions.filter((transaction) => transaction.paymentMethod !== "Tunai");
+  const cash = transactions.filter((transaction) => normalizePaymentMethod(transaction.paymentMethod) === "Tunai");
+  const qris = transactions.filter((transaction) => normalizePaymentMethod(transaction.paymentMethod) === "QRIS");
+  const transfer = transactions.filter((transaction) => normalizePaymentMethod(transaction.paymentMethod) === "Transfer");
   document.getElementById("financeTotal").textContent = rupiah(total);
   document.getElementById("financeTransactionCount").textContent = `${transactions.length} transaksi tercatat`;
   document.getElementById("financeCashTotal").textContent = rupiah(cash.reduce((sum, transaction) => sum + transaction.total, 0));
   document.getElementById("financeCashCount").textContent = `${cash.length} transaksi`;
-  document.getElementById("financeNoncashTotal").textContent = rupiah(noncash.reduce((sum, transaction) => sum + transaction.total, 0));
-  document.getElementById("financeNoncashCount").textContent = `${noncash.length} transaksi · QRIS dan transfer bank`;
-  document.getElementById("financeRows").innerHTML = transactions.length ? transactions.map((transaction) => {
-    const summary = (transaction.items || []).map((item) => `${item.name}${item.qty > 1 ? ` × ${item.qty}` : ""}`).join(", ");
-    return `<tr><td><b>${transaction.time} · ${transaction.id}</b><small class="finance-employee">${transaction.employee || "Karyawan"}</small></td><td>${summary || "Transaksi"}<small class="finance-method">${transaction.paymentMethod}</small></td><td><b class="finance-incoming">+ ${rupiah(transaction.total)}</b></td></tr>`;
-  }).join("") : `<tr><td colspan="3" class="finance-empty">Belum ada aktivitas keuangan hari ini.</td></tr>`;
-  let qris = "/qris-hafina.svg";
-  try { qris = localStorage.getItem("webkasir_qris") || qris; } catch (e) {}
-  document.getElementById("financeQrisImage").src = qris;
+  const qrisTotalEl = document.getElementById("financeQrisTotal");
+  const qrisCountEl = document.getElementById("financeQrisCount");
+  if (qrisTotalEl) qrisTotalEl.textContent = rupiah(qris.reduce((sum, transaction) => sum + transaction.total, 0));
+  if (qrisCountEl) qrisCountEl.textContent = `${qris.length} transaksi`;
+  const transferTotalEl = document.getElementById("financeTransferTotal");
+  const transferCountEl = document.getElementById("financeTransferCount");
+  if (transferTotalEl) transferTotalEl.textContent = rupiah(transfer.reduce((sum, transaction) => sum + transaction.total, 0));
+  if (transferCountEl) transferCountEl.textContent = `${transfer.length} transaksi`;
+
+  const groupsMeta = [
+    { key: "Tunai", label: "Tunai", dotClass: "finance-method-dot--cash", items: cash },
+    { key: "QRIS", label: "QRIS", dotClass: "finance-method-dot--qris", items: qris },
+    { key: "Transfer", label: "Transfer Bank", dotClass: "finance-method-dot--transfer", items: transfer },
+  ];
+  const visibleGroups = financeMethodFilter === "Semua"
+    ? groupsMeta
+    : groupsMeta.filter((group) => group.key === financeMethodFilter);
+  const groupsBox = document.getElementById("financeActivityGroups");
+  if (groupsBox) {
+    groupsBox.innerHTML = visibleGroups.map((group) => {
+      const subtotal = group.items.reduce((sum, transaction) => sum + transaction.total, 0);
+      const rowsHtml = group.items.length
+        ? group.items.map((transaction) => {
+            const summary = (transaction.items || []).map((item) => `${item.name}${item.qty > 1 ? ` × ${item.qty}` : ""}`).join(", ");
+            return `<tr><td><b>${escapeEmployeeHtml(transaction.time)} · ${escapeEmployeeHtml(transaction.id)}</b></td><td><span class="finance-actor-pill">${escapeEmployeeHtml(transaction.employee || "Karyawan")}</span></td><td class="finance-detail-cell">${escapeEmployeeHtml(summary || "Transaksi")}</td><td class="col-right"><b class="finance-incoming">+ ${rupiah(transaction.total)}</b></td></tr>`;
+          }).join("")
+        : `<tr><td colspan="4" class="finance-empty">Belum ada transaksi ${group.label} hari ini.</td></tr>`;
+      return `
+        <div class="finance-method-group">
+          <div class="finance-method-group__head">
+            <div class="finance-method-group__title">
+              <span class="finance-method-dot ${group.dotClass}" aria-hidden="true"></span>
+              <h3>${group.label}</h3>
+              <span class="finance-method-group__count">${group.items.length} transaksi</span>
+            </div>
+            <strong class="finance-method-group__subtotal">${rupiah(subtotal)}</strong>
+          </div>
+          <div class="owner-table-scroll">
+            <table class="owner-table finance-activity-table">
+              <colgroup>
+                <col class="col-fin-tx" />
+                <col class="col-fin-actor" />
+                <col class="col-fin-detail" />
+                <col class="col-fin-amount" />
+              </colgroup>
+              <thead><tr><th>WAKTU &amp; TRANSAKSI</th><th>KASIR</th><th>RINCIAN</th><th class="col-right">MASUK</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  let qrisImg = "/qris-hafina.svg";
+  try { qrisImg = localStorage.getItem("webkasir_qris") || qrisImg; } catch (e) {}
+  document.getElementById("financeQrisImage").src = qrisImg;
   let account = null;
   try { account = JSON.parse(localStorage.getItem("webkasir_bank_account") || "null"); } catch (e) {}
   document.getElementById("financeBankBadge").textContent = account?.bank || "BANK";
@@ -854,39 +915,6 @@ document.getElementById("ownerModal").addEventListener("pointermove", (e) => {
 });
 document.getElementById("ownerModal").addEventListener("pointerup", () => { if (cropState) cropState.dragging = false; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.getElementById("ownerModal").classList.contains("is-open")) closeOwnerModal(); });
-document.getElementById("employeePendingList").addEventListener("click", (e) => {
-  const deleteButton = e.target.closest("[data-delete-owner-account]");
-  if (deleteButton) return deleteOwnerAccount(deleteButton.dataset.deleteOwnerAccount, ["admin", "karyawan"]);
-  const button = e.target.closest("[data-approve-employee]");
-  if (!button) return;
-  const email = button.dataset.approveEmployee.toLowerCase();
-  const users = ownerUsers();
-  if (!users[email] || !["karyawan", "admin"].includes(users[email].role) || users[email].approved !== false) return;
-  users[email].approved = true;
-  localStorage.setItem("webkasir_users", JSON.stringify(users));
-  renderOwnerEmployees();
-  showToast(`Akun ${users[email].name || email} sudah diverifikasi.`);
-});
-document.getElementById("adminRecoveryList").addEventListener("click", (event) => {
-  const reviewButton = event.target.closest("[data-admin-recovery-review]");
-  const rejectButton = event.target.closest("[data-admin-recovery-reject]");
-  if (!reviewButton && !rejectButton) return;
-  const requestId = reviewButton?.dataset.adminRecoveryReview || rejectButton.dataset.adminRecoveryReject;
-  if (reviewButton) return openOwnerRecoveryReview(requestId);
-  const requests = readAdminRecoveryRequests();
-  const request = requests.find((item) => item.id === requestId && item.status === "pending");
-  if (!request) return;
-  request.status = "rejected";
-  request.reviewedAt = new Date().toISOString();
-  request.reviewedBy = "pemilik";
-  localStorage.setItem("webkasir_admin_recovery_requests", JSON.stringify(requests));
-  renderAdminRecoveryRequests();
-  showToast("Permintaan pemulihan Admin ditolak.");
-});
-document.getElementById("employeeAccountRows").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-delete-employee-account]");
-  if (button) deleteOwnerAccount(button.dataset.deleteEmployeeAccount, ["karyawan"]);
-});
 document.getElementById("transactionDeleteRequestList").addEventListener("click", async (event) => {
   const approveButton = event.target.closest("[data-transaction-delete-approve]");
   const rejectButton = event.target.closest("[data-transaction-delete-reject]");
@@ -909,95 +937,18 @@ document.getElementById("transactionDeleteRequestList").addEventListener("click"
     showToast(error.message || "Keputusan belum tersinkron. Coba lagi saat server kasir terhubung.");
   }
 });
-document.getElementById("ownerModal").addEventListener("submit", async (event) => {
-  if (event.target.id !== "ownerAdminRecoveryForm") return;
-  event.preventDefault();
-  const form = event.target;
-  const error = document.getElementById("ownerRecoveryError");
-  const type = form.dataset.recoveryType;
-  if (type === "account-change") {
-    const requests = readAdminRecoveryRequests();
-    const request = requests.find((item) => item.id === form.dataset.recoveryId && item.status === "pending");
-    const account = findOwnerRecoveryAccount(form.dataset.recoveryEmail);
-    if (!request || !account) { error.textContent = "Permintaan atau akun tidak ditemukan."; return; }
-    const newEmail = String(request.newEmail || account.email).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) { error.textContent = "Email baru pada permintaan tidak valid."; return; }
-    const users = ownerUsers();
-    if (newEmail !== account.email && ((users[newEmail] && !users[newEmail].deleted) || window.WebKasirAuth.demoUsers[newEmail])) { error.textContent = "Email baru sudah digunakan akun lain."; return; }
-    if (!request.newName?.trim() || !["admin", "pemilik", "karyawan"].includes(request.newRole)) { error.textContent = "Nama atau role pada permintaan tidak valid."; return; }
-    const updated = { ...account.user, name: request.newName.trim(), role: request.newRole };
-    if (updated.name !== String(account.user.name || "")) window.WebKasirAuth.addNameHistory(updated, account.user.name || "—", updated.name, "Nama diubah setelah persetujuan Pemilik");
-    if (newEmail !== account.email) {
-      if (!Array.isArray(updated.emailHistory)) updated.emailHistory = [];
-      if (!updated.emailHistory.some((entry) => String(entry.email).toLowerCase() === account.email.toLowerCase())) window.WebKasirAuth.addEmailHistory(updated, account.email, "Email sebelum perubahan oleh Admin");
-      window.WebKasirAuth.addEmailHistory(updated, newEmail, "Email diubah setelah persetujuan Pemilik");
-    }
-    if (request.newPasswordRecord) {
-      Object.assign(updated, request.newPasswordRecord);
-      delete updated.defaultPassword;
-      window.WebKasirAuth.addPasswordHistory(updated, "Kata sandi diubah setelah persetujuan Pemilik");
-    } else if (!updated.passwordHash && updated.defaultPassword) {
-      Object.assign(updated, await window.WebKasirAuth.createPasswordRecord(updated.defaultPassword));
-      delete updated.defaultPassword;
-      window.WebKasirAuth.addPasswordHistory(updated, "Akun demo dimigrasikan");
-    }
-    if (request.newPinRecord) {
-      Object.assign(updated, request.newPinRecord);
-      window.WebKasirAuth.addPinHistory(updated, "PIN diubah setelah persetujuan Pemilik");
-    }
-    if (newEmail !== account.email) users[account.email] = { deleted: true };
-    users[newEmail] = updated;
-    localStorage.setItem("webkasir_users", JSON.stringify(users));
-    request.status = "approved";
-    request.reviewedAt = new Date().toISOString();
-    request.reviewedBy = "pemilik";
-    request.resolvedEmail = newEmail;
-    localStorage.setItem("webkasir_admin_recovery_requests", JSON.stringify(requests));
-    closeOwnerModal();
-    renderAdminRecoveryRequests();
-    showToast("Perubahan akun Admin disetujui dan diterapkan.");
-    return;
-  }
-  const credential = form.elements.credential.value;
-  if (type === "pin" ? !/^[0-9]{6}$/.test(credential) : credential.length < 6) {
-    error.textContent = type === "pin" ? "PIN harus terdiri dari 6 angka." : "Kata sandi minimal 6 karakter.";
-    return;
-  }
-  if (credential !== form.elements.confirmation.value) { error.textContent = "Konfirmasi tidak sama."; return; }
-  const requests = readAdminRecoveryRequests();
-  const request = requests.find((item) => item.id === form.dataset.recoveryId && item.status === "pending");
-  const account = findOwnerRecoveryAccount(form.dataset.recoveryEmail);
-  if (!request || !account || account.user.role !== "admin") { error.textContent = "Permintaan atau akun Admin tidak ditemukan."; return; }
-  try {
-    const users = ownerUsers();
-    const updated = { ...account.user };
-    if (type === "pin") {
-      Object.assign(updated, await window.WebKasirAuth.createPinRecord(credential));
-      window.WebKasirAuth.addPinHistory(updated, "PIN dipulihkan oleh Pemilik");
-    } else {
-      Object.assign(updated, await window.WebKasirAuth.createPasswordRecord(credential));
-      delete updated.defaultPassword;
-      window.WebKasirAuth.addPasswordHistory(updated, "Kata sandi dipulihkan oleh Pemilik");
-    }
-    if (!updated.passwordHash && updated.defaultPassword) {
-      Object.assign(updated, await window.WebKasirAuth.createPasswordRecord(updated.defaultPassword));
-      delete updated.defaultPassword;
-      window.WebKasirAuth.addPasswordHistory(updated, "Akun demo dimigrasikan");
-    }
-    users[account.email] = updated;
-    localStorage.setItem("webkasir_users", JSON.stringify(users));
-    request.status = "approved";
-    request.reviewedAt = new Date().toISOString();
-    request.reviewedBy = "pemilik";
-    request.resolvedEmail = account.email;
-    localStorage.setItem("webkasir_admin_recovery_requests", JSON.stringify(requests));
-    closeOwnerModal();
-    renderAdminRecoveryRequests();
-    showToast(`Pemulihan ${type === "pin" ? "PIN" : "kata sandi"} Admin disetujui. Sampaikan akses baru secara langsung.`);
-  } catch (saveError) {
-    error.textContent = saveError.message || "Pemulihan belum dapat disimpan.";
-  }
+document.getElementById("financeMethodTabs")?.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-finance-method]");
+  if (!tab) return;
+  financeMethodFilter = tab.dataset.financeMethod;
+  document.querySelectorAll("[data-finance-method]").forEach((btn) => {
+    const active = btn === tab;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  renderFinance();
 });
+
 window.addEventListener("ownerviewshow", (e) => {
   if (e.detail === "history") renderOwnerHistory();
   if (e.detail === "products") renderOwnerProducts();
@@ -1011,7 +962,7 @@ window.addEventListener("storage", (e) => {
     renderOwnerHistory();
     if (e.key === "webkasir_transactions") renderOwnerSummary();
   }
-  if (["webkasir_transactions", "webkasir_users", "webkasir_admin_recovery_requests", TRANSACTION_DELETE_REQUESTS_KEY].includes(e.key)) renderOwnerEmployees();
+  if (["webkasir_transactions", "webkasir_users", ACCOUNT_CHANGE_REQUESTS_KEY, PASSWORD_REQUESTS_KEY, TRANSACTION_DELETE_REQUESTS_KEY].includes(e.key)) renderOwnerEmployees();
 });
 window.addEventListener("focus", () => {
   renderFinance();

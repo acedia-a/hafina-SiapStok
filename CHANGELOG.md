@@ -2,6 +2,18 @@
 
 Catatan: v1 s.d. v6 direkonstruksi pada 29 Desember 2026 dari versi awal dan versi terkini proyek.
 
+## v4 · Admin dilebur dan keuangan dirapikan
+
+1. **Role Admin digabung ke Pemilik.** Halaman dan PIN Admin dihapus. Verifikasi, edit, pembekuan, dan reset sandi pindah ke menu Karyawan. Akun Admin lama otomatis menjadi Pemilik.
+2. **Tentang di Pengaturan.** Halaman Tentang menjadi tab di Pengaturan.
+3. **Pengecekan backend.** /api/health memeriksa isi basis data, perintah agen yang terputus tidak lagi mengunci sistem, dan klaim palsu dari LLM diblokir juga saat tidak ada usulan.
+4. **Aktivitas keuangan per metode.** Tunai, QRIS, dan Transfer dipisah, lengkap dengan filter dan subtotal.
+5. **Leaderboard tanpa email.** Hanya inisial dan nama karyawan.
+6. **Jarak menu pembayaran.** Kartu QRIS dan Rekening diberi jarak lebih lega.
+7. **Hover ringkasan pembayaran.** Potongan diagram menampilkan jumlah pesanan dan total saat disorot.
+8. **Warna subjudul.** Cokelat tua #4A4644 dan abu tua #5C534E.
+9. **Konfirmasi keluar.** Memakai jendela aplikasi, bukan dialog browser.
+
 ## v3 · Interaksi lebih halus
 
 1. **Posisi tombol persetujuan.** Tombol Setujui dan Tolak dipindah ke kiri, sebelum kolom catatan.

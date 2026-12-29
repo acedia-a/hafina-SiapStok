@@ -1,6 +1,7 @@
 """Aplikasi FastAPI utama SiapStok: API agen, pengaturan/verifikasi Groq, HITL, mock supplier, dan SPA."""
 from __future__ import annotations
 
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -40,6 +41,7 @@ def create_app(
 
     # Inisialisasi skema & seed langsung saat create_app agar kompatibel dengan ASGITransport pada test
     db.init_schema(init_cfg.database_path)
+    db.fail_interrupted_runs(init_cfg.database_path)
     seed.ensure_seeded(init_cfg)
 
     http_client = httpx.AsyncClient(transport=transport)
@@ -85,11 +87,24 @@ def create_app(
     # ---------- Health & Status ----------
     @app.get("/api/health")
     async def api_health():
+        """Pengecekan kesehatan: basis data terbaca, data awal terisi, dan mode agen."""
         c = _cfg()
+        try:
+            with db.session(c.database_path) as conn:
+                integrity = conn.execute("PRAGMA quick_check").fetchone()[0]
+                rows = {
+                    name: conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
+                    for name in ("menu", "ingredients", "suppliers", "transactions")
+                }
+        except sqlite3.Error as e:
+            raise HTTPException(status_code=503, detail=f"Basis data tidak dapat dibaca: {e}")
+        healthy = integrity == "ok" and all(rows.values())
         return {
-            "status": "ok",
+            "status": "ok" if healthy else "perlu_dicek",
             "business_name": c.business_name,
             "business_date": _bdate(),
+            "database": {"integrity": integrity, "rows": rows},
+            "agent_mode": "llm" if c.llm_enabled else "rules",
         }
 
     @app.get("/api/status")

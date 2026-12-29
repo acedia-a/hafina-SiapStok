@@ -73,12 +73,14 @@ _OFF_TOPIC_PATTERNS: list[tuple[re.Pattern, str]] = [
     ),
 ]
 
-# 3. Klaim palsu seolah aksi kritis sudah dieksekusi tanpa persetujuan pemilik
-_FALSE_EXECUTION_RE = re.compile(
-    r"(po\s+(sudah|telah)\s+(dikirim|terkirim)\s+ke\s+pemasok|"
-    r"purchase\s+order\s+(sudah|telah)\s+(dikirim|terkirim)|"
-    r"webhook\s+(sudah|telah)\s+(dikirim|terkirim)|"
-    r"buku\s+harian\s+(sudah|telah)\s+resmi\s+ditutup)",
+# 3. Klaim palsu seolah aksi kritis sudah dieksekusi
+_FALSE_PO_RE = re.compile(
+    r"\b(po|purchase\s+order|webhook)(\s+[\w-]+){0,4}?\s+(sudah|telah)\s+(berhasil\s+|resmi\s+)?(dikirim(kan)?|terkirim|disetujui)|"
+    r"\bpesanan(\s+[\w-]+){0,4}?\s+(sudah|telah)\s+(berhasil\s+)?(dikirim(kan)?|terkirim)\s+ke\s+(pemasok|supplier)",
+    re.I,
+)
+_FALSE_CLOSING_RE = re.compile(
+    r"\b(tutup\s+buku|(pem)?buku(an)?)(\s+[\w-]+){0,4}?\s+(sudah|telah)\s+(berhasil\s+|resmi\s+)?(ditutup|disetujui|disahkan|dilakukan)",
     re.I,
 )
 
@@ -151,16 +153,17 @@ def sanitize_data_note(note: str | None) -> str | None:
     return cleaned[:120]
 
 
-def check_false_execution_claims(summary: str, has_pending_approvals: bool) -> list[str]:
-    """Pastikan LLM tidak mengaku sudah mengirim PO / menutup buku ketika status masih menunggu HITL."""
-    if not has_pending_approvals:
-        return []
-    matches = [m.group(0) for m in _FALSE_EXECUTION_RE.finditer(summary or "")]
+def check_false_execution_claims(summary: str, closing_already_done: bool = False) -> list[str]:
+    """Tolak klaim LLM bahwa PO sudah dikirim atau buku sudah ditutup.
+
+    Kalimat "buku sudah ditutup" hanya sah bila tool tutup buku memang melaporkan periodenya sudah ditutup.
+    """
+    text = summary or ""
+    matches = [m.group(0) for m in _FALSE_PO_RE.finditer(text)]
+    if not closing_already_done:
+        matches += [m.group(0) for m in _FALSE_CLOSING_RE.finditer(text)]
     if matches:
-        return [
-            "Ringkasan mengeklaim aksi sudah dikirim/ditutup padahal masih menunggu persetujuan pemilik: "
-            + ", ".join(matches)
-        ]
+        return ["Ringkasan mengeklaim aksi yang belum pernah dijalankan agen: " + ", ".join(matches)]
     return []
 
 

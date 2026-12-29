@@ -2,7 +2,6 @@
   const demoUsers = {
     "pemilik@demo.com": { name: "Pemilik Hafina", role: "pemilik", defaultPassword: "123456" },
     "karyawan@demo.com": { name: "Karyawan Hafina", role: "karyawan", defaultPassword: "123456" },
-    "admin@demo.com": { name: "Admin Hafina", role: "admin", defaultPassword: "123456" },
   };
 
   function toBase64(bytes) {
@@ -23,20 +22,11 @@
     return { passwordSalt: toBase64(salt), passwordHash: toBase64(new Uint8Array(bits)) };
   }
 
-  async function createPinRecord(pin) {
-    const record = await createPasswordRecord(pin);
-    return { adminPinSalt: record.passwordSalt, adminPinHash: record.passwordHash };
-  }
-
-  async function verifyPin(pin, user, isDemo = false) {
-    if (user?.adminPinHash && user?.adminPinSalt) {
-      if (!window.crypto?.subtle) throw new Error("Browser tidak mendukung verifikasi PIN. Buka aplikasi melalui HTTPS atau localhost.");
-      const key = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
-      const bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(user.adminPinSalt), iterations: 120000, hash: "SHA-256" }, key, 256);
-      return toBase64(new Uint8Array(bits)) === user.adminPinHash;
-    }
-    if (user?.defaultAdminPin) return pin === user.defaultAdminPin;
-    return user?.role === "admin" && (isDemo || !user.adminPinHash) && pin === "123456";
+  // Akun Admin dari versi sebelumnya otomatis menjadi Pemilik
+  function normalizeUser(user) {
+    if (user?.role !== "admin") return user;
+    const { adminPinHash, adminPinSalt, adminPinHistory, defaultAdminPin, ...rest } = user;
+    return { ...rest, role: "pemilik" };
   }
 
   async function verifyPassword(password, user, isDemo = false) {
@@ -57,12 +47,6 @@
     user.passwordHistory = history;
   }
 
-  function addPinHistory(user, action) {
-    const history = Array.isArray(user.adminPinHistory) ? user.adminPinHistory : [];
-    history.push({ date: new Date().toISOString(), action });
-    user.adminPinHistory = history;
-  }
-
   function addEmailHistory(user, email, action) {
     const history = Array.isArray(user.emailHistory) ? user.emailHistory : [];
     history.push({ email, date: new Date().toISOString(), action });
@@ -75,5 +59,5 @@
     user.nameHistory = history;
   }
 
-  window.WebKasirAuth = { demoUsers, createPasswordRecord, verifyPassword, createPinRecord, verifyPin, addPasswordHistory, addPinHistory, addEmailHistory, addNameHistory };
+  window.WebKasirAuth = { demoUsers, createPasswordRecord, verifyPassword, normalizeUser, addPasswordHistory, addEmailHistory, addNameHistory };
 })();

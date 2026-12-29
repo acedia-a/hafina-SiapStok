@@ -29,7 +29,6 @@ export default defineConfig({
         login: "index.html",
         employee: "karyawan.html",
         owner: "pemilik.html",
-        admin: "admin.html",
       },
     },
   },

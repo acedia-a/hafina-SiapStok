@@ -76,7 +76,7 @@ function triggerViewEnter(el) {
     if (document.querySelector(".account-frozen-overlay")) return;
     const overlay = document.createElement("div");
     overlay.className = "account-frozen-overlay";
-    overlay.innerHTML = `<section class="account-frozen-dialog" role="alertdialog" aria-modal="true" aria-labelledby="frozenTitle" aria-describedby="frozenDescription"><span class="account-frozen-icon" aria-hidden="true">!</span><h1 id="frozenTitle">Akun dibekukan</h1><p id="frozenDescription">Akses sementara dihentikan oleh admin. Hubungi admin untuk membuka kembali akun.</p><button type="button" class="owner-primary-btn" data-frozen-logout>Keluar</button></section>`;
+    overlay.innerHTML = `<section class="account-frozen-dialog" role="alertdialog" aria-modal="true" aria-labelledby="frozenTitle" aria-describedby="frozenDescription"><span class="account-frozen-icon" aria-hidden="true">!</span><h1 id="frozenTitle">Akun dibekukan</h1><p id="frozenDescription">Akses sementara dihentikan oleh Pemilik. Hubungi Pemilik untuk membuka kembali akun.</p><button type="button" class="owner-primary-btn" data-frozen-logout>Keluar</button></section>`;
     overlay.addEventListener("click", (event) => {
       if (!event.target.closest("[data-frozen-logout]")) return;
       localStorage.removeItem("webkasir_session");
@@ -374,9 +374,8 @@ function triggerViewEnter(el) {
       const ownerEmployeesView = document.getElementById("ownerEmployeesView");
       const ownerSettingsView = document.getElementById("ownerSettingsView");
       const ownerAiView = document.getElementById("ownerAiView");
-      const aboutView = document.getElementById("aboutView");
-      if (dashboardView && ownerHistoryView && ownerProductsView && ownerFinanceView && ownerEmployeesView && ownerSettingsView && ownerAiView && ["nav-ringkasan", "nav-riwayat", "nav-produk", "nav-ai", "nav-keuangan", "nav-karyawan", "nav-pengaturan", "nav-tentang"].includes(a.dataset.testid)) {
-        const view = a.dataset.testid === "nav-riwayat" ? "history" : a.dataset.testid === "nav-produk" ? "products" : a.dataset.testid === "nav-ai" ? "ai" : a.dataset.testid === "nav-keuangan" ? "finance" : a.dataset.testid === "nav-karyawan" ? "employees" : a.dataset.testid === "nav-pengaturan" ? "settings" : a.dataset.testid === "nav-tentang" ? "about" : "dashboard";
+      if (dashboardView && ownerHistoryView && ownerProductsView && ownerFinanceView && ownerEmployeesView && ownerSettingsView && ownerAiView && ["nav-ringkasan", "nav-riwayat", "nav-produk", "nav-ai", "nav-keuangan", "nav-karyawan", "nav-pengaturan"].includes(a.dataset.testid)) {
+        const view = a.dataset.testid === "nav-riwayat" ? "history" : a.dataset.testid === "nav-produk" ? "products" : a.dataset.testid === "nav-ai" ? "ai" : a.dataset.testid === "nav-keuangan" ? "finance" : a.dataset.testid === "nav-karyawan" ? "employees" : a.dataset.testid === "nav-pengaturan" ? "settings" : "dashboard";
         dashboardView.hidden = view !== "dashboard";
         ownerHistoryView.hidden = view !== "history";
         ownerProductsView.hidden = view !== "products";
@@ -384,9 +383,8 @@ function triggerViewEnter(el) {
         ownerEmployeesView.hidden = view !== "employees";
         ownerSettingsView.hidden = view !== "settings";
         ownerAiView.hidden = view !== "ai";
-        aboutView.hidden = view !== "about";
         document.querySelectorAll(".nav a").forEach((link) => link.classList.toggle("active", link === a));
-        triggerViewEnter([dashboardView, ownerHistoryView, ownerProductsView, ownerFinanceView, ownerEmployeesView, ownerSettingsView, ownerAiView, aboutView].find((el) => !el.hidden));
+        triggerViewEnter([dashboardView, ownerHistoryView, ownerProductsView, ownerFinanceView, ownerEmployeesView, ownerSettingsView, ownerAiView].find((el) => !el.hidden));
         setArcOpen(false);
         window.dispatchEvent(new CustomEvent("ownerviewshow", { detail: view }));
         return;
@@ -394,16 +392,14 @@ function triggerViewEnter(el) {
       const historyView = document.getElementById("historyView");
       const orderView = document.getElementById("orderView");
       const settingsView = document.getElementById("settingsView");
-      if (historyView && orderView && settingsView && ["nav-buat-pesanan", "nav-riwayat", "nav-pengaturan", "nav-tentang"].includes(a.dataset.testid)) {
+      if (historyView && orderView && settingsView && ["nav-buat-pesanan", "nav-riwayat", "nav-pengaturan"].includes(a.dataset.testid)) {
         const showingHistory = a.dataset.testid === "nav-riwayat";
         const showingSettings = a.dataset.testid === "nav-pengaturan";
-        const showingAbout = a.dataset.testid === "nav-tentang";
         historyView.hidden = !showingHistory;
-        orderView.hidden = showingHistory || showingSettings || showingAbout;
+        orderView.hidden = showingHistory || showingSettings;
         settingsView.hidden = !showingSettings;
-        aboutView.hidden = !showingAbout;
         document.querySelectorAll(".nav a").forEach((link) => link.classList.toggle("active", link === a));
-        triggerViewEnter(showingHistory ? historyView : showingSettings ? settingsView : showingAbout ? aboutView : orderView);
+        triggerViewEnter(showingHistory ? historyView : showingSettings ? settingsView : orderView);
         setArcOpen(false);
         if (showingHistory) window.dispatchEvent(new Event("historyviewshow"));
         return;
@@ -413,12 +409,78 @@ function triggerViewEnter(el) {
     });
   });
 
+  function closeLogoutModal() {
+    const modal = document.getElementById("logoutConfirmModal");
+    if (!modal) return;
+    modal.classList.remove("is-open");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("logout-modal-open");
+  }
+
+  function ensureLogoutModal() {
+    let modal = document.getElementById("logoutConfirmModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "logoutConfirmModal";
+    modal.className = "logout-modal";
+    modal.setAttribute("aria-hidden", "true");
+    modal.innerHTML = `
+      <div class="logout-modal__backdrop" data-logout-close></div>
+      <section class="logout-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
+        <header class="logout-modal__bar" aria-hidden="true">
+          <div class="logout-modal__dots">
+            <span class="nb-dot nb-dot--red"></span>
+            <span class="nb-dot nb-dot--gold"></span>
+            <span class="nb-dot nb-dot--green"></span>
+          </div>
+          <span class="logout-modal__bar-title">SESI.EXE · KONFIRMASI</span>
+          <span class="logout-modal__tag">8-BIT</span>
+        </header>
+        <div class="logout-modal__body">
+          <div class="logout-modal__icon" aria-hidden="true">
+            <svg class="i" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+          </div>
+          <h2 id="logoutConfirmTitle">Keluar dari Hafina?</h2>
+          <div class="logout-modal__user">
+            <small>AKUN AKTIF</small>
+            <b id="logoutConfirmName">Hafina</b>
+          </div>
+          <p class="logout-modal__desc">Sesi Anda akan diakhiri. Anda perlu masuk kembali untuk mengakses halaman ini.</p>
+          <footer class="logout-modal__actions">
+            <button type="button" class="owner-outline-btn" data-logout-close>Batal</button>
+            <button type="button" class="owner-danger-btn" id="confirmLogoutBtn">Ya, Keluar</button>
+          </footer>
+        </div>
+      </section>`;
+    document.body.append(modal);
+    modal.addEventListener("click", (ev) => {
+      if (ev.target.closest("[data-logout-close]")) closeLogoutModal();
+    });
+
+    modal.querySelector("#confirmLogoutBtn")?.addEventListener("click", () => {
+      localStorage.removeItem("webkasir_session");
+      window.location.replace("index.html");
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && modal.classList.contains("is-open")) {
+        ev.preventDefault();
+        closeLogoutModal();
+      }
+    });
+    return modal;
+  }
+
   const handleLogout = (event) => {
     event?.preventDefault();
-    if (confirm("Keluar dari akun?")) {
-      localStorage.removeItem("webkasir_session");
-      window.location.href = "index.html";
-    }
+    setArcOpen(false);
+    const modal = ensureLogoutModal();
+    const label = modal.querySelector("#logoutConfirmName");
+    if (label) label.textContent = session.name || "Hafina";
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("logout-modal-open");
+    modal.querySelector("#confirmLogoutBtn")?.focus();
   };
   document.getElementById("sbLogout")?.addEventListener("click", handleLogout);
   window.addEventListener("storage", (e) => {
