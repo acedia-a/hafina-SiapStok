@@ -19,6 +19,7 @@
       <a href="#" data-testid="nav-keuangan"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Keuangan</a>
       <a href="#" data-testid="nav-karyawan"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="16.5" cy="9" r="3"/><path d="M17 14c2.8.3 4.8 2.5 4.8 5.5"/></svg>Karyawan<span class="nav-notification-badge" id="adminRecoveryBadge" hidden>!</span></a>
       <a href="#" data-testid="nav-pengaturan"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9z"/></svg>Pengaturan</a>
+      <a href="#" data-testid="nav-tentang"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Tentang</a>
       <a href="#" class="nav-item--logout" id="sbLogout" data-testid="sidebar-logout-button"><svg class="i" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Keluar</a>
     </nav>
   </aside>
@@ -241,48 +242,43 @@
         </div>
         <div id="aiLogsResult"></div>
       </section>
-
-      <!-- FLOATING ICON AGEN AI (SELALU MENGAMBANG SAAT SCROLL) -->
-      <button type="button" class="ai-fab" id="aiFab" data-ai-action="toggle-drawer" title="Buka Agen AI SiapStok" aria-label="Buka Agen AI">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
-        <span>Agen AI</span>
-      </button>
-
-      <!-- MULTI-WINDOW PANEL AGEN AI DI SEBELAH KANAN -->
-      <aside class="ai-drawer" id="aiDrawer" aria-hidden="true">
-        <header class="ai-drawer-head">
-          <div class="ai-drawer-title">
-            <span class="ai-drawer-avatar" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
-            </span>
-            <div>
-              <h3>Agen AI SiapStok</h3>
-              <small>Asisten operasional &amp; strategi UMKM</small>
-            </div>
-          </div>
-          <button type="button" class="ai-drawer-close" data-ai-action="close-drawer" aria-label="Tutup jendela Agen AI">&times;</button>
-        </header>
-
-        <div class="ai-drawer-body" id="aiChatStream">
-          <div class="ai-chat-welcome">
-            <strong>Halo! Ada yang bisa saya bantu hari ini?</strong>
-            <p>Anda bisa meminta saya menutup buku, menghitung belanja besok, mengecek stok, atau berdiskusi soal strategi usaha.</p>
-          </div>
-        </div>
-
-        <div class="ai-drawer-quick">
-          <button type="button" class="ai-quick" data-ai-cmd="Tutup buku hari ini dan siapkan restock besok">Tutup buku + Restock</button>
-          <button type="button" class="ai-quick" data-ai-cmd="Audit anomali transaksi dan tutup buku hari ini">Audit &amp; Tutup buku</button>
-          <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan warung minggu ini?">Saran tingkatkan omzet</button>
-        </div>
-
-        <form class="ai-drawer-foot" id="aiAgentForm">
-          <input type="text" id="aiCommandInput" class="ai-input" placeholder="Tulis perintah atau pertanyaan UMKM..." autocomplete="off" />
-          <button type="submit" class="ai-btn" id="aiRunBtn">Kirim</button>
-        </form>
-      </aside>
     </main>
     
+    <main class="content" id="aboutView" hidden>
+      <div class="owner-page-heading"><div><h1>Tentang Aplikasi</h1><p>Informasi singkat Toko Hafina dan sistem SiapStok.</p></div></div>
+      <section class="about-hero">
+        <div class="about-hero__badge">SIAPSTOK × WEB KASIR</div>
+        <div class="about-hero__row">
+          <div>
+            <h2>Toko Hafina, Oleh-Oleh Khas Melayu Riau</h2>
+            <p>Aplikasi kasir digital untuk transaksi, pencatatan pesanan, dan pengelolaan stok dengan bantuan Agen AI.</p>
+          </div>
+          <span class="about-version-pill">Versi 3.0</span>
+        </div>
+      </section>
+      <div class="about-grid">
+        <article class="about-card">
+          <h3>Profil Toko</h3>
+          <p><strong>Toko Hafina</strong> · Pekanbaru, Riau. Menyediakan kuliner dan oleh-oleh khas Melayu Riau seperti Bolu Kemojo, Ketan Talam, Pisang Kipas, Lopek Bugi, dan Roti Jala.</p>
+        </article>
+        <article class="about-card">
+          <h3>Arsitektur Sistem</h3>
+          <p>Antarmuka React dan Vite, API kasir Node.js (port <code>3001</code>), serta backend Agen AI FastAPI (port <code>8000</code>).</p>
+        </article>
+        <article class="about-card">
+          <h3>Pembaruan v3</h3>
+          <ul>
+            <li>Tombol persetujuan lebih mudah dijangkau</li>
+            <li>Jendela Agen AI bisa digeser dan diubah ukurannya</li>
+            <li>Animasi menu dan halaman masuk lebih halus</li>
+          </ul>
+        </article>
+        <article class="about-card">
+          <h3>Penyimpanan Data</h3>
+          <p>Seluruh data tersimpan lokal: SQLite untuk Agen AI dan berkas JSON untuk kasir.</p>
+        </article>
+      </div>
+    </main>
     <main class="content account-settings" id="ownerSettingsView" hidden>
       <div class="account-settings-dialog"><div class="owner-page-heading"><div><h1 id="accountSettingsTitle">Pengaturan akun</h1><p>Perbarui email masuk dan kata sandi akun Anda.</p></div></div>
         <div class="account-settings-actions">
@@ -299,6 +295,56 @@
   </div>
 
   <div class="owner-modal" id="ownerModal" aria-hidden="true"></div>
+  <button type="button" class="ai-fab" id="aiFab" data-ai-action="toggle-drawer" title="Buka Agen AI SiapStok" aria-label="Buka Agen AI" hidden>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+    <span>Agen AI</span>
+  </button>
+
+  <aside class="ai-drawer" id="aiDrawer" aria-hidden="true">
+    <div class="ai-resize-handle ai-resize-n" data-ai-resize="n" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-s" data-ai-resize="s" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-e" data-ai-resize="e" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-w" data-ai-resize="w" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-nw" data-ai-resize="nw" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-ne" data-ai-resize="ne" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-sw" data-ai-resize="sw" aria-hidden="true"></div>
+    <div class="ai-resize-handle ai-resize-se" data-ai-resize="se" aria-hidden="true"></div>
+
+    <header class="ai-drawer-head" id="aiDrawerHead" title="Seret untuk menggeser jendela · Klik ganda untuk reset posisi">
+      <div class="ai-drawer-title">
+        <span class="ai-drawer-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+        </span>
+        <div>
+          <h3>Agen AI SiapStok</h3>
+          <small>Seret header untuk geser · Tarik tepi untuk ubah ukuran</small>
+        </div>
+      </div>
+      <div class="ai-drawer-actions">
+        <button type="button" class="ai-drawer-icon-btn" data-ai-action="reset-drawer" title="Kembalikan posisi &amp; ukuran awal" aria-label="Reset posisi dan ukuran jendela">&#8634;</button>
+        <button type="button" class="ai-drawer-close" data-ai-action="close-drawer" title="Tutup jendela Agen AI" aria-label="Tutup jendela Agen AI">&times;</button>
+      </div>
+    </header>
+
+    <div class="ai-drawer-body" id="aiChatStream">
+      <div class="ai-chat-welcome">
+        <strong>Halo! Ada yang bisa saya bantu hari ini?</strong>
+        <p>Anda bisa meminta saya menutup buku, menghitung belanja besok, mengecek stok, atau berdiskusi soal strategi usaha.</p>
+      </div>
+    </div>
+
+    <div class="ai-drawer-quick">
+      <button type="button" class="ai-quick" data-ai-cmd="Tutup buku hari ini dan siapkan restock besok">Tutup buku + Restock</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Audit anomali transaksi dan tutup buku hari ini">Audit &amp; Tutup buku</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan warung minggu ini?">Saran tingkatkan omzet</button>
+    </div>
+
+    <form class="ai-drawer-foot" id="aiAgentForm">
+      <input type="text" id="aiCommandInput" class="ai-input" placeholder="Tulis perintah atau pertanyaan UMKM..." autocomplete="off" />
+      <button type="submit" class="ai-btn" id="aiRunBtn">Kirim</button>
+    </form>
+  </aside>
+
   <div class="ai-modal" id="aiKeyModal" aria-hidden="true">
     <div class="ai-modal-box" role="dialog" aria-modal="true" aria-labelledby="aiKeyTitle">
       <div class="ai-modal-head">

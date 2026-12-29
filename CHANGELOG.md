@@ -2,6 +2,14 @@
 
 Catatan: v1 s.d. v6 direkonstruksi pada 29 Desember 2026 dari versi awal dan versi terkini proyek.
 
+## v3 · Interaksi lebih halus
+
+1. **Posisi tombol persetujuan.** Tombol Setujui dan Tolak dipindah ke kiri, sebelum kolom catatan.
+2. **Jendela Agen AI bisa digerakkan.** Geser lewat header, ubah ukuran dari tepi, dan tombol untuk mengembalikan posisi awal.
+3. **Menu menutup dengan halus.** Penutupan menu memakai animasi, sebelumnya langsung hilang.
+4. **Animasi halaman masuk.** Diorama Balai Adat Melayu Riau dengan mode siang dan malam.
+5. **Halaman Tentang.** Menu baru untuk Pemilik dan Karyawan.
+
 ## v2 · Anti-spam dan tema baru
 
 1. **Anti-spam persetujuan.** Usulan yang sama tidak dibuat dua kali selama masih menunggu. Tutup buku harian hanya bisa satu kali per hari.

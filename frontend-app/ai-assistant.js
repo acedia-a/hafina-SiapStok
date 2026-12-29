@@ -12,6 +12,7 @@
   const modal = $("aiKeyModal");
   const actionModal = $("aiActionModal");
   const drawer = $("aiDrawer");
+  const fab = $("aiFab");
   if (!view || !modal) return;
 
   const esc = (v) =>
@@ -249,10 +250,12 @@
               }
               ${
                 isPending
-                  ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
-                      <input type="text" id="note-${esc(apv.id)}" class="ai-input" style="flex:1;min-width:180px;" value="${esc(payload.note || "")}" placeholder="Catatan tambahan (opsional)..." />
-                      <button type="button" class="ai-btn" data-ai-approve="${esc(apv.id)}" data-ai-kind="${esc(apv.kind)}" data-ai-title="${esc(apv.title)}">${isPO ? "Setujui & Kirim Pesanan" : "Setujui Tutup Buku"}</button>
-                      <button type="button" class="owner-outline-btn" data-ai-reject="${esc(apv.id)}" data-ai-title="${esc(apv.title)}">Tolak</button>
+                  ? `<div class="ai-apv-controls">
+                      <div class="ai-apv-actions">
+                        <button type="button" class="ai-btn" data-ai-approve="${esc(apv.id)}" data-ai-kind="${esc(apv.kind)}" data-ai-title="${esc(apv.title)}">${isPO ? "Setujui &amp; Kirim Pesanan" : "Setujui Tutup Buku"}</button>
+                        <button type="button" class="owner-outline-btn" data-ai-reject="${esc(apv.id)}" data-ai-title="${esc(apv.title)}">Tolak</button>
+                      </div>
+                      <input type="text" id="note-${esc(apv.id)}" class="ai-input ai-apv-note" value="${esc(payload.note || "")}" placeholder="Catatan tambahan (opsional)..." />
                     </div>`
                   : `<div style="font-size:0.8rem;opacity:.75;">Diputuskan: ${esc(apv.decided_at || "-")}${apv.decision_note ? ` · Catatan: "${esc(apv.decision_note)}"` : ""}</div>`
               }
@@ -480,6 +483,166 @@
     document.body.classList.remove("ai-drawer-open");
   }
 
+  // Geser dan ubah ukuran jendela Agen AI
+  const DRAWER_MIN_W = 320;
+  const DRAWER_MIN_H = 360;
+  const DRAWER_PAD = 8;
+
+  function isMobileViewport() {
+    return window.matchMedia("(max-width: 600px)").matches;
+  }
+
+  function resetDrawerGeometry() {
+    if (!drawer) return;
+    drawer.style.left = "";
+    drawer.style.top = "";
+    drawer.style.right = "";
+    drawer.style.bottom = "";
+    drawer.style.width = "";
+    drawer.style.height = "";
+    drawer.style.maxHeight = "";
+  }
+
+  function clampDrawerToViewport() {
+    if (!drawer || !drawer.style.left || isMobileViewport()) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = Math.min(Math.max(drawer.offsetWidth, DRAWER_MIN_W), vw - DRAWER_PAD * 2);
+    const h = Math.min(Math.max(drawer.offsetHeight, DRAWER_MIN_H), vh - DRAWER_PAD * 2);
+    const left = Math.min(Math.max(parseFloat(drawer.style.left) || DRAWER_PAD, DRAWER_PAD), vw - w - DRAWER_PAD);
+    const top = Math.min(Math.max(parseFloat(drawer.style.top) || DRAWER_PAD, DRAWER_PAD), vh - h - DRAWER_PAD);
+    drawer.style.width = `${w}px`;
+    drawer.style.height = `${h}px`;
+    drawer.style.left = `${left}px`;
+    drawer.style.top = `${top}px`;
+  }
+
+  function initDrawerDragAndResize() {
+    const head = $("aiDrawerHead");
+    if (!drawer || !head) return;
+
+    let state = null;
+
+    function lockCurrentRect() {
+      const rect = drawer.getBoundingClientRect();
+      drawer.style.left = `${rect.left}px`;
+      drawer.style.top = `${rect.top}px`;
+      drawer.style.width = `${rect.width}px`;
+      drawer.style.height = `${rect.height}px`;
+      drawer.style.right = "auto";
+      drawer.style.bottom = "auto";
+      drawer.style.maxHeight = "none";
+      return rect;
+    }
+
+    head.addEventListener("pointerdown", (e) => {
+      if (isMobileViewport() || e.button !== 0) return;
+      if (e.target.closest("button, a, input")) return;
+      const rect = lockCurrentRect();
+      state = {
+        mode: "drag",
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
+      drawer.classList.add("is-interacting", "is-dragging");
+      head.setPointerCapture(e.pointerId);
+    });
+
+    head.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button, a, input")) return;
+      resetDrawerGeometry();
+    });
+
+    drawer.addEventListener("pointerdown", (e) => {
+      const handle = e.target.closest("[data-ai-resize]");
+      if (!handle || isMobileViewport() || e.button !== 0) return;
+      e.preventDefault();
+      const rect = lockCurrentRect();
+      state = {
+        mode: "resize",
+        dir: handle.dataset.aiResize,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        target: handle,
+      };
+      drawer.classList.add("is-interacting");
+      handle.setPointerCapture(e.pointerId);
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!state || e.pointerId !== state.pointerId) return;
+      const dx = e.clientX - state.startX;
+      const dy = e.clientY - state.startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (state.mode === "drag") {
+        const nextLeft = Math.min(Math.max(state.left + dx, DRAWER_PAD), vw - state.width - DRAWER_PAD);
+        const nextTop = Math.min(Math.max(state.top + dy, DRAWER_PAD), vh - state.height - DRAWER_PAD);
+        drawer.style.left = `${nextLeft}px`;
+        drawer.style.top = `${nextTop}px`;
+        return;
+      }
+
+      let left = state.left;
+      let top = state.top;
+      let width = state.width;
+      let height = state.height;
+      const maxW = vw - DRAWER_PAD * 2;
+      const maxH = vh - DRAWER_PAD * 2;
+      const dir = state.dir;
+
+      if (dir.includes("e")) {
+        width = Math.min(Math.max(state.width + dx, DRAWER_MIN_W), vw - left - DRAWER_PAD);
+      }
+      if (dir.includes("s")) {
+        height = Math.min(Math.max(state.height + dy, DRAWER_MIN_H), vh - top - DRAWER_PAD);
+      }
+      if (dir.includes("w")) {
+        const rightEdge = state.left + state.width;
+        const clampedLeft = Math.min(Math.max(state.left + dx, DRAWER_PAD), rightEdge - DRAWER_MIN_W);
+        left = clampedLeft;
+        width = Math.min(rightEdge - clampedLeft, maxW);
+      }
+      if (dir.includes("n")) {
+        const bottomEdge = state.top + state.height;
+        const clampedTop = Math.min(Math.max(state.top + dy, DRAWER_PAD), bottomEdge - DRAWER_MIN_H);
+        top = clampedTop;
+        height = Math.min(bottomEdge - clampedTop, maxH);
+      }
+
+      drawer.style.left = `${left}px`;
+      drawer.style.top = `${top}px`;
+      drawer.style.width = `${width}px`;
+      drawer.style.height = `${height}px`;
+    });
+
+    const endInteraction = (e) => {
+      if (!state || e.pointerId !== state.pointerId) return;
+      drawer.classList.remove("is-interacting", "is-dragging");
+      state = null;
+    };
+
+    window.addEventListener("pointerup", endInteraction);
+    window.addEventListener("pointercancel", endInteraction);
+    window.addEventListener("resize", () => {
+      if (isMobileViewport()) resetDrawerGeometry();
+      else clampDrawerToViewport();
+    });
+  }
+
+  initDrawerDragAndResize();
+
   function appendChat(role, html) {
     const stream = $("aiChatStream");
     if (!stream) return null;
@@ -601,7 +764,7 @@
   // ---------- EVENT WIRING ----------
   $("aiAgentForm")?.addEventListener("submit", submitAgentCommand);
 
-  view.addEventListener("click", async (e) => {
+  async function handleAiClick(e) {
     const logBtn = e.target.closest("[data-ai-toggle-log]");
     if (logBtn) return toggleLogRow(logBtn.dataset.aiToggleLog);
 
@@ -651,6 +814,7 @@
     if (act === "open-key") openKeyModal();
     if (act === "toggle-drawer") drawer?.classList.contains("is-open") ? closeDrawer() : openDrawer();
     if (act === "close-drawer") closeDrawer();
+    if (act === "reset-drawer") resetDrawerGeometry();
     if (act === "refresh-all") refreshAll();
     if (act === "refresh-approvals") loadApprovals();
     if (act === "refresh-data") loadDataView();
@@ -664,7 +828,10 @@
         notify(err.message || "Gagal mereset demo.");
       }
     }
-  });
+  }
+
+  // Tombol mengambang dan jendela agen berada di luar halaman Asisten AI
+  [view, fab, drawer].forEach((el) => el?.addEventListener("click", handleAiClick));
 
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest("[data-ai-close]")) closeKeyModal();
@@ -679,11 +846,17 @@
     if (confirmReject) return executeReject(confirmReject.dataset.aiConfirmReject);
   });
 
+  function syncFabVisibility() {
+    if (fab) fab.hidden = view.hidden;
+  }
+
   window.addEventListener("ownerviewshow", (e) => {
+    syncFabVisibility();
     if (e.detail === "ai") refreshAll();
     else closeDrawer();
   });
 
+  syncFabVisibility();
   if (!view.hidden) refreshAll();
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
 })();

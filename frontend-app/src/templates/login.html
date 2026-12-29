@@ -66,7 +66,24 @@
         </form>
 
         <div class="poster" data-testid="login-poster">
-          <img src="/poster-hafina.svg" alt="Hafina, oleh-oleh dan kuliner khas Melayu Riau" />
+          <div class="pixel-stage">
+            <div class="pixel-stage__hud">
+              <span>PENINGGALAN BUDAYA RIAU</span>
+              <button type="button" id="pxTimeToggle" class="px-mode-btn" aria-pressed="false" title="Ubah suasana siang/malam">☀ SIANG</button>
+            </div>
+
+            <div class="pixel-scene" aria-label="Diorama 3D Voxel Balai Adat Melayu Riau - Hafina">
+              <canvas id="riauPixelCanvas" class="pixel-scene__canvas" width="720" height="520" role="img" aria-label="Balai Adat Melayu Riau bergaya diorama 3D voxel"></canvas>
+            </div>
+
+            <div class="pixel-stage__foot">
+              <div>
+                <b>Balai Adat Melayu Riau</b>
+                <small>Oleh-Oleh &amp; Kuliner Khas · Toko Hafina</small>
+              </div>
+              <span class="pixel-stage__pill">PEKANBARU</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

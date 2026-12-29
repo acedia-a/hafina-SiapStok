@@ -203,7 +203,11 @@ function triggerViewEnter(el) {
     lastRafTime = now;
 
     const rawT = openDuration > 0 ? Math.min(1, (now - openStart) / openDuration) : 1;
-    const easedT = 1 - Math.pow(1 - rawT, 4);
+    const easedT = targetOpen === 1
+      ? 1 - Math.pow(1 - rawT, 4)
+      : rawT < 0.5
+        ? 4 * rawT * rawT * rawT
+        : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
     openProgress = openFrom + (targetOpen - openFrom) * easedT;
 
     const smoothFactor = 1 - Math.exp(-11 * dt);
@@ -288,7 +292,7 @@ function triggerViewEnter(el) {
     targetOpen = open ? 1 : 0;
     openFrom = openProgress;
     openStart = performance.now();
-    openDuration = open ? 540 : 0;
+    openDuration = open ? 540 : 400;
 
     document.body.classList.toggle("arc-open", open);
     document.body.classList.toggle("sb-mobile-open", open);
@@ -370,8 +374,9 @@ function triggerViewEnter(el) {
       const ownerEmployeesView = document.getElementById("ownerEmployeesView");
       const ownerSettingsView = document.getElementById("ownerSettingsView");
       const ownerAiView = document.getElementById("ownerAiView");
-      if (dashboardView && ownerHistoryView && ownerProductsView && ownerFinanceView && ownerEmployeesView && ownerSettingsView && ownerAiView && ["nav-ringkasan", "nav-riwayat", "nav-produk", "nav-ai", "nav-keuangan", "nav-karyawan", "nav-pengaturan"].includes(a.dataset.testid)) {
-        const view = a.dataset.testid === "nav-riwayat" ? "history" : a.dataset.testid === "nav-produk" ? "products" : a.dataset.testid === "nav-ai" ? "ai" : a.dataset.testid === "nav-keuangan" ? "finance" : a.dataset.testid === "nav-karyawan" ? "employees" : a.dataset.testid === "nav-pengaturan" ? "settings" : "dashboard";
+      const aboutView = document.getElementById("aboutView");
+      if (dashboardView && ownerHistoryView && ownerProductsView && ownerFinanceView && ownerEmployeesView && ownerSettingsView && ownerAiView && ["nav-ringkasan", "nav-riwayat", "nav-produk", "nav-ai", "nav-keuangan", "nav-karyawan", "nav-pengaturan", "nav-tentang"].includes(a.dataset.testid)) {
+        const view = a.dataset.testid === "nav-riwayat" ? "history" : a.dataset.testid === "nav-produk" ? "products" : a.dataset.testid === "nav-ai" ? "ai" : a.dataset.testid === "nav-keuangan" ? "finance" : a.dataset.testid === "nav-karyawan" ? "employees" : a.dataset.testid === "nav-pengaturan" ? "settings" : a.dataset.testid === "nav-tentang" ? "about" : "dashboard";
         dashboardView.hidden = view !== "dashboard";
         ownerHistoryView.hidden = view !== "history";
         ownerProductsView.hidden = view !== "products";
@@ -379,8 +384,9 @@ function triggerViewEnter(el) {
         ownerEmployeesView.hidden = view !== "employees";
         ownerSettingsView.hidden = view !== "settings";
         ownerAiView.hidden = view !== "ai";
+        aboutView.hidden = view !== "about";
         document.querySelectorAll(".nav a").forEach((link) => link.classList.toggle("active", link === a));
-        triggerViewEnter([dashboardView, ownerHistoryView, ownerProductsView, ownerFinanceView, ownerEmployeesView, ownerSettingsView, ownerAiView].find((el) => !el.hidden));
+        triggerViewEnter([dashboardView, ownerHistoryView, ownerProductsView, ownerFinanceView, ownerEmployeesView, ownerSettingsView, ownerAiView, aboutView].find((el) => !el.hidden));
         setArcOpen(false);
         window.dispatchEvent(new CustomEvent("ownerviewshow", { detail: view }));
         return;
@@ -388,14 +394,16 @@ function triggerViewEnter(el) {
       const historyView = document.getElementById("historyView");
       const orderView = document.getElementById("orderView");
       const settingsView = document.getElementById("settingsView");
-      if (historyView && orderView && settingsView && ["nav-buat-pesanan", "nav-riwayat", "nav-pengaturan"].includes(a.dataset.testid)) {
+      if (historyView && orderView && settingsView && ["nav-buat-pesanan", "nav-riwayat", "nav-pengaturan", "nav-tentang"].includes(a.dataset.testid)) {
         const showingHistory = a.dataset.testid === "nav-riwayat";
         const showingSettings = a.dataset.testid === "nav-pengaturan";
+        const showingAbout = a.dataset.testid === "nav-tentang";
         historyView.hidden = !showingHistory;
-        orderView.hidden = showingHistory || showingSettings;
+        orderView.hidden = showingHistory || showingSettings || showingAbout;
         settingsView.hidden = !showingSettings;
+        aboutView.hidden = !showingAbout;
         document.querySelectorAll(".nav a").forEach((link) => link.classList.toggle("active", link === a));
-        triggerViewEnter(showingHistory ? historyView : showingSettings ? settingsView : orderView);
+        triggerViewEnter(showingHistory ? historyView : showingSettings ? settingsView : showingAbout ? aboutView : orderView);
         setArcOpen(false);
         if (showingHistory) window.dispatchEvent(new Event("historyviewshow"));
         return;
