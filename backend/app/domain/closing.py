@@ -11,7 +11,6 @@ from . import anomalies, sales
 # Mulai tanggal ini bulan berjalan boleh ditutup; sebelumnya yang ditutup adalah bulan lalu.
 EARLIEST_CLOSING_DAY = 25
 
-# Nama bulan dalam perintah pemilik: 'tutup buku desember', 'tutup buku bulan lalu', '2026-12'
 _MONTH_NAMES = [name.lower() for name in BULAN]
 _NAMED_MONTH_RE = re.compile(rf"\b({'|'.join(_MONTH_NAMES)})\b(?:\s+(20\d{{2}}))?")
 _ISO_MONTH_RE = re.compile(r"\b(20\d{2})-(0[1-9]|1[0-2])(?:-\d{2})?\b")

@@ -104,7 +104,7 @@ class LLMClient:
             for variant in variants_fn(model):
                 payload = {**variant, "messages": messages, "max_completion_tokens": max_tokens}
                 resp = None
-                for _attempt in range(2):  # satu retry untuk gangguan sesaat
+                for _attempt in range(2):
                     try:
                         resp = await self.http.post(
                             f"{self.s.groq_base_url}/chat/completions",
@@ -119,7 +119,7 @@ class LLMClient:
                         break
                     last = f"{model}: HTTP {resp.status_code}"
                 if resp is None or resp.status_code >= 500:
-                    break  # pindah ke model berikutnya
+                    break
                 if resp.status_code == 200:
                     data = resp.json()
                     msg = data["choices"][0]["message"]
@@ -137,7 +137,7 @@ class LLMClient:
                     self.models.cool_down(model, min(max(wait, 5), 600))
                     break
                 if resp.status_code == 400:
-                    continue  # coba varian parameter yang lebih sederhana
+                    continue
                 break
         raise LLMUnavailable(last)
 

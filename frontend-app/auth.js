@@ -1,56 +1,96 @@
 (function () {
-  const demoUsers = {
-    "pemilik@demo.com": { name: "Pemilik Hafina", role: "pemilik", defaultPassword: "123456" },
-    "karyawan@demo.com": { name: "Karyawan Hafina", role: "karyawan", defaultPassword: "123456" },
-  };
-
-  function toBase64(bytes) {
-    let binary = "";
-    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-    return btoa(binary);
+  function expectedRoleForPage() {
+    const path = String(window.location.pathname || "").toLowerCase();
+    if (path.includes("pemilik")) return "pemilik";
+    if (path.includes("karyawan")) return "karyawan";
+    return null;
   }
 
-  function fromBase64(value) {
-    return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+  function safeParseSession(raw) {
+    try {
+      const parsed = JSON.parse(raw || "null");
+      if (parsed && typeof parsed === "object" && parsed.email && parsed.role && parsed.token) {
+        return parsed;
+      }
+    } catch (e) {}
+    return null;
   }
 
-  async function createPasswordRecord(password) {
-    if (!window.crypto?.subtle) throw new Error("Browser tidak mendukung penyimpanan sandi aman. Buka aplikasi melalui HTTPS atau localhost.");
-    const salt = window.crypto.getRandomValues(new Uint8Array(16));
-    const key = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-    const bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" }, key, 256);
-    return { passwordSalt: toBase64(salt), passwordHash: toBase64(new Uint8Array(bits)) };
-  }
+  function getSession(expectedRole = expectedRoleForPage()) {
+    const tabSession = safeParseSession(sessionStorage.getItem("webkasir_session"));
+    if (tabSession && (!expectedRole || tabSession.role === expectedRole)) return tabSession;
 
-  // Akun Admin dari versi sebelumnya otomatis menjadi Pemilik
-  function normalizeUser(user) {
-    if (user?.role !== "admin") return user;
-    const { adminPinHash, adminPinSalt, adminPinHistory, defaultAdminPin, ...rest } = user;
-    return { ...rest, role: "pemilik" };
-  }
-
-  async function verifyPassword(password, user, isDemo = false) {
-    if (user?.passwordHash && user?.passwordSalt) {
-      if (!window.crypto?.subtle) throw new Error("Browser tidak mendukung verifikasi sandi aman. Buka aplikasi melalui HTTPS atau localhost.");
-      const key = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-      const bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(user.passwordSalt), iterations: 120000, hash: "SHA-256" }, key, 256);
-      const actual = toBase64(new Uint8Array(bits));
-      return actual === user.passwordHash;
+    const latest = safeParseSession(localStorage.getItem("webkasir_session"));
+    if (latest && (!expectedRole || latest.role === expectedRole)) {
+      sessionStorage.setItem("webkasir_session", JSON.stringify(latest));
+      return latest;
     }
-    if (user?.defaultPassword) return password === user.defaultPassword;
-    return isDemo ? password === "123456" : password.length >= 6;
+
+    if (expectedRole) {
+      const roleSession = safeParseSession(localStorage.getItem(`webkasir_session_${expectedRole}`));
+      if (roleSession && roleSession.role === expectedRole) {
+        sessionStorage.setItem("webkasir_session", JSON.stringify(roleSession));
+        return roleSession;
+      }
+    }
+    return {};
   }
 
-  function addPasswordHistory(user, action) {
-    const history = Array.isArray(user.passwordHistory) ? user.passwordHistory : [];
-    history.push({ date: new Date().toISOString(), action });
-    user.passwordHistory = history;
+  function setSession(session) {
+    if (!session?.email || !session.role || !session.token) return;
+    const serialized = JSON.stringify(session);
+    sessionStorage.setItem("webkasir_session", serialized);
+    localStorage.setItem(`webkasir_session_${session.role}`, serialized);
+    localStorage.setItem("webkasir_session", serialized);
   }
 
-  function addEmailHistory(user, email, action) {
-    const history = Array.isArray(user.emailHistory) ? user.emailHistory : [];
-    history.push({ email, date: new Date().toISOString(), action });
-    user.emailHistory = history;
+  function clearSession(role = null) {
+    const current = getSession(role);
+    const targetRole = role || current.role || expectedRoleForPage();
+    sessionStorage.removeItem("webkasir_session");
+    if (targetRole) localStorage.removeItem(`webkasir_session_${targetRole}`);
+    const latest = safeParseSession(localStorage.getItem("webkasir_session"));
+    if (!targetRole || !latest || latest.role === targetRole) {
+      localStorage.removeItem("webkasir_session");
+    }
+  }
+
+  function formatLocalDate(date = now()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function normalizeTime(timeStr) {
+    const raw = String(timeStr || "").trim().replace(/\./g, ":");
+    const match = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+    if (!match) return "00:00";
+    return `${match[1].padStart(2, "0")}:${match[2]}`;
+  }
+
+  function parseDateTime(dateStr, timeStr = "00:00") {
+    const cleanDate = String(dateStr || "").trim();
+    const match = cleanDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const cleanTime = normalizeTime(timeStr);
+    const [hh, mm] = cleanTime.split(":").map(Number);
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hh || 0, mm || 0, 0);
+    }
+    const fallback = new Date(`${cleanDate}T${cleanTime}:00`);
+    return Number.isNaN(fallback.getTime()) ? new Date() : fallback;
+  }
+
+  function formatTxDate(dateStr, timeStr = "00:00", opts = { day: "numeric", month: "short", year: "numeric" }) {
+    const parsed = parseDateTime(dateStr, timeStr);
+    return parsed.toLocaleDateString("id-ID", opts).replace(/\./g, "");
+  }
+
+  /** Waktu sekarang pada tanggal bisnis dari server, supaya semua halaman memakai tanggal yang sama. */
+  function now() {
+    const real = new Date();
+    const [year, month, day] = String(window.WebKasirClock?.businessDate || "").split("-").map(Number);
+    return year ? new Date(year, month - 1, day, real.getHours(), real.getMinutes(), real.getSeconds()) : real;
   }
 
   function addNameHistory(user, oldName, newName, action) {
@@ -59,5 +99,14 @@
     user.nameHistory = history;
   }
 
-  window.WebKasirAuth = { demoUsers, createPasswordRecord, verifyPassword, normalizeUser, addPasswordHistory, addEmailHistory, addNameHistory };
+  window.WebKasirAuth = {
+    getSession,
+    setSession,
+    clearSession,
+    now,
+    formatLocalDate,
+    normalizeTime,
+    formatTxDate,
+    addNameHistory,
+  };
 })();

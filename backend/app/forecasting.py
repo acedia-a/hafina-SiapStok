@@ -13,6 +13,7 @@ from .schemas import Transaction
 logger = logging.getLogger(__name__)
 
 TARGETS = ["total_porsi", "omzet_estimasi", "kebutuhan_ayam"]
+HOLDOUT_DAYS = 14  # hari terakhir yang disembunyikan dari model saat mengukur galat
 LAG_WARMUP = 7  # lag7 butuh 7 hari riwayat; baris awal dibuang saat latih/uji
 WMA_WEIGHTS = [0.5, 0.3, 0.2]  # bobot rata-rata tertimbang: hari TERBARU dulu
 
@@ -75,7 +76,7 @@ def feature_columns(df_feat: pd.DataFrame) -> list[str]:
 
 
 # Model produksi: Random Forest. Dasar pemilihan (validasi berurutan, 20-30 seed, panjang data 24-200 hari;
-# lihat README "Perbandingan model prediksi"): Random Forest menang atau seri hampir di semua panjang data,
+# jalankan `python -m app.model_evaluation --sweep 20`): Random Forest menang atau seri hampir di semua panjang data,
 # sedangkan Ridge(alpha=1) paling buruk pada data pendek (kalah dari baseline rata-rata tertimbang).
 # Aturan lama (Ridge bila < 30 baris, Random Forest bila >= 30) justru terbalik dari hasil itu.
 DEFAULT_MODEL = "random_forest"
@@ -119,6 +120,19 @@ def _row_features(history: pd.DataFrame, pred_date) -> tuple[pd.DataFrame, int, 
     return feat.iloc[[-1]][feature_columns(feat)], dow, is_we
 
 
+def holdout_mae(df: pd.DataFrame, target: str) -> int | None:
+    """Rata-rata meleset pada hari-hari terakhir yang tidak ikut dilatih (bukan galat data latih)."""
+    if len(df) < LAG_WARMUP * 2 + HOLDOUT_DAYS:
+        return None
+    model = train_model(df.iloc[:-HOLDOUT_DAYS], target)
+    if model is None:
+        return None
+    feat = build_features(df)
+    test = feat.iloc[-HOLDOUT_DAYS:]
+    errors = abs(test[target].to_numpy() - model.predict(test[feature_columns(feat)]))
+    return int(round(float(errors.mean())))
+
+
 def predict_days(txs: list[Transaction], menu_dict: dict[str, dict], days: int = 7) -> dict:
     """Prediksi omzet & stok ayam untuk `days` hari ke depan."""
     agg = aggregate_daily(txs, menu_dict)
@@ -137,7 +151,6 @@ def predict_days(txs: list[Transaction], menu_dict: dict[str, dict], days: int =
         for i in range(1, days + 1):
             pred_date = last_date + timedelta(days=i)
             X, dow, is_we = _row_features(history, pred_date)
-            # prediksi tidak boleh negatif; hasilnya dipakai sebagai riwayat hari berikutnya (rekursif)
             vals = {t: max(0.0, float(models[t].predict(X)[0])) for t in TARGETS}
             history = pd.concat(
                 [history, pd.DataFrame([{"tanggal": pred_date, "day_of_week": dow, "is_weekend": is_we, **vals}])],
@@ -152,7 +165,6 @@ def predict_days(txs: list[Transaction], menu_dict: dict[str, dict], days: int =
                 "prediksi_kebutuhan_ayam": round(vals["kebutuhan_ayam"], 1),
             })
     else:
-        # Fallback weighted avg (data < 10 hari, atau model gagal dilatih)
         for i in range(1, days + 1):
             pred_date = last_date + timedelta(days=i)
             dow = pred_date.weekday()
@@ -166,13 +178,8 @@ def predict_days(txs: list[Transaction], menu_dict: dict[str, dict], days: int =
                 "prediksi_kebutuhan_ayam": round(fallback_weighted_avg(agg, "kebutuhan_ayam", is_we), 1),
             })
 
-    # MAE pada data latih (in-sample). Akurasi pada data uji ada di README / `python -m app.model_evaluation`.
-    mae_omzet, mae_porsi = None, None
-    if use_regression:
-        df_feat = build_features(agg)
-        X_train = df_feat[feature_columns(df_feat)].iloc[LAG_WARMUP:]
-        mae_omzet = int(abs(df_feat["omzet_estimasi"].iloc[LAG_WARMUP:] - models["omzet_estimasi"].predict(X_train)).mean())
-        mae_porsi = int(abs(df_feat["total_porsi"].iloc[LAG_WARMUP:] - models["total_porsi"].predict(X_train)).mean())
+    mae_omzet = holdout_mae(agg, "omzet_estimasi") if use_regression else None
+    mae_porsi = holdout_mae(agg, "total_porsi") if use_regression else None
 
     return {
         "data_historis_hari": unique_days,
@@ -180,6 +187,6 @@ def predict_days(txs: list[Transaction], menu_dict: dict[str, dict], days: int =
         "metode": "regression" if use_regression else "weighted_avg",
         "mae_omzet": mae_omzet,
         "mae_porsi": mae_porsi,
-        "mae_tipe": "in-sample" if use_regression else None,
+        "mae_tipe": f"data uji {HOLDOUT_DAYS} hari terakhir" if mae_omzet is not None else None,
         "prediksi": predictions,
     }

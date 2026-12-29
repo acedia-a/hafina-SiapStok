@@ -1,13 +1,14 @@
 {
-  "name": "web-kasir-react",
+  "name": "hafina-siapstok",
   "private": true,
-  "version": "6.0.0",
+  "version": "7.0.0",
   "type": "module",
   "scripts": {
     "dev": "node dev.js",
-    "setup-https": "sh scripts/setup-https.sh",
-    "build": "vite build --config vite.config.js",
-    "preview": "vite preview --host 0.0.0.0"
+    "build": "vite build",
+    "start": "node start.js",
+    "test": "node --test",
+    "setup-https": "sh scripts/setup-https.sh"
   },
   "dependencies": {
     "react": "^19.2.0",
@@ -16,5 +17,9 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^5.1.1",
     "vite": "^7.2.2"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19"
   }
 }

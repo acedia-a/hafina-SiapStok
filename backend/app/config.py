@@ -52,7 +52,7 @@ class Settings:
 
     # Database & Bisnis Demo
     database_path: Path = ROOT / "data" / "siapstok.db"
-    business_name: str = "Toko Hafina"
+    business_name: str = "Hafina"
     owner_name: str = "Pemilik Hafina"
     business_date: str = ""
     auto_reseed_daily: bool = False
@@ -61,8 +61,9 @@ class Settings:
     supplier_webhook_url: str = ""
     webhook_secret: str = ""
     port: int = 8000
-    cors_origins: tuple[str, ...] = ("*",)
-    frontend_dist: Path = ROOT.parent / "frontend" / "dist"
+    cors_origins: tuple[str, ...] = ()
+    internal_api_token: str = ""
+    llm_config_locked: bool = False
 
     # Batas Agen & Restock
     max_runs_per_hour: int = 30
@@ -70,13 +71,13 @@ class Settings:
     safety_pct: float = 15.0
 
     @property
-    def date_locked(self) -> bool:
-        """Tanggal simulasi dikunci lewat BUSINESS_DATE (untuk demo atau pengujian)."""
-        return bool(self.business_date.strip())
-
-    @property
     def llm_enabled(self) -> bool:
         return bool(self.groq_api_key.strip())
+
+    @property
+    def demo_mode(self) -> bool:
+        """Mode demo aktif bila tanggal bisnis dikunci lewat BUSINESS_DATE."""
+        return bool(self.business_date.strip())
 
 
 @lru_cache(maxsize=1)
@@ -84,7 +85,6 @@ def get_settings() -> Settings:
     load_dotenv(ROOT / ".env", override=False)
     db_raw = os.getenv("DATABASE_PATH", "").strip()
     cache_raw = os.getenv("CACHE_DIR", "").strip()
-    dist_raw = os.getenv("FRONTEND_DIST", "").strip()
     return Settings(
         groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
         groq_base_url=os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/"),
@@ -94,15 +94,16 @@ def get_settings() -> Settings:
         llm_timeout=float(os.getenv("LLM_TIMEOUT", "30")),
         cache_dir=Path(cache_raw) if cache_raw else ROOT / "data" / "cache",
         database_path=Path(db_raw) if db_raw else ROOT / "data" / "siapstok.db",
-        business_name=os.getenv("BUSINESS_NAME", "Toko Hafina").strip(),
+        business_name=os.getenv("BUSINESS_NAME", "Hafina").strip(),
         owner_name=os.getenv("OWNER_NAME", "Pemilik Hafina").strip(),
         business_date=os.getenv("BUSINESS_DATE", "").strip(),
         auto_reseed_daily=_parse_bool(os.getenv("AUTO_RESEED_DAILY"), False),
         supplier_webhook_url=os.getenv("SUPPLIER_WEBHOOK_URL", "").strip(),
         webhook_secret=os.getenv("WEBHOOK_SECRET", "").strip(),
         port=int(os.getenv("PORT", "8000")),
-        cors_origins=_parse_tuple(os.getenv("CORS_ORIGINS"), ("*",)),
-        frontend_dist=Path(dist_raw) if dist_raw else ROOT.parent / "frontend" / "dist",
+        cors_origins=_parse_tuple(os.getenv("CORS_ORIGINS"), ()),
+        internal_api_token=os.getenv("INTERNAL_API_TOKEN", "").strip(),
+        llm_config_locked=_parse_bool(os.getenv("LLM_CONFIG_LOCKED"), False),
         max_runs_per_hour=int(os.getenv("MAX_RUNS_PER_HOUR", "30")),
         agent_max_turns=int(os.getenv("AGENT_MAX_TURNS", "12")),
         safety_pct=float(os.getenv("SAFETY_PCT", "15")),

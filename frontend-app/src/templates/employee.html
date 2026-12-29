@@ -44,6 +44,8 @@
           <button class="chip" data-cat="Tambahan" data-testid="chip-tambahan">Tambahan</button>
         </div>
 
+        <section class="kasir-bundles" id="kasirBundleShelf" hidden aria-label="Promo paket bundling aktif"></section>
+
         <div class="grid" id="menuGrid" data-testid="menu-grid"></div>
       </section>
 
@@ -51,6 +53,7 @@
         <h2>Pesanan</h2>
         <p id="cartCount" data-testid="cart-count">0 menu dipilih</p>
         <div class="cart__list" id="cartList"></div>
+        <div class="cart__promo-box" id="cartPromoBox" hidden></div>
         <div class="cart__total"><span>Total menu</span><b id="cartTotal" data-testid="cart-total">Rp0</b></div>
         <button class="pay-btn" id="payBtn" data-testid="checkout-button">Lanjut ke Pembayaran <svg class="i" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
       </aside>
@@ -78,7 +81,9 @@
     </main>
     <main class="content account-settings" id="settingsView" hidden>
       <div class="account-settings-dialog">
-        <div class="owner-page-heading"><div><h1 id="accountSettingsTitle">Pengaturan</h1><p>Kelola akun Anda dan lihat informasi aplikasi Toko Hafina.</p></div></div>
+        <div class="owner-page-heading">
+          <div><h1 id="accountSettingsTitle">Pengaturan</h1><p>Kelola informasi akun Anda dan lihat informasi aplikasi Toko Hafina.</p></div>
+        </div>
         <div class="settings-tabs" role="tablist" aria-label="Menu pengaturan">
           <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="account">Akun</button>
           <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="about">Tentang</button>
@@ -95,41 +100,41 @@
             <div class="about-hero__badge">SIAPSTOK × WEB KASIR</div>
             <div class="about-hero__row">
               <div>
-                <h2>Toko Hafina, Oleh-Oleh Khas Melayu Riau</h2>
-                <p>Aplikasi kasir digital untuk transaksi, pencatatan pesanan, dan pengelolaan stok dengan bantuan Agen AI.</p>
+                <h2>Toko Hafina — Oleh-Oleh Khas Melayu Riau</h2>
+                <p>Aplikasi kasir digital untuk membantu transaksi cepat, pencatatan pesanan, dan sinkronisasi langsung dengan sistem Pemilik Toko Hafina.</p>
               </div>
-              <span class="about-version-pill">Versi 6.0</span>
+              <span class="about-version-pill">Versi 7.0</span>
             </div>
           </section>
           <div class="about-grid">
             <article class="about-card">
               <h3>Profil Toko</h3>
-              <p><strong>Toko Hafina</strong> · Pekanbaru, Riau. Menyediakan kuliner dan oleh-oleh khas Melayu Riau seperti Bolu Kemojo, Ketan Talam, Pisang Kipas, Lopek Bugi, dan Roti Jala.</p>
+              <p><strong>Toko Hafina</strong> · Pekanbaru, Riau. Menyediakan beragam menu kuliner dan oleh-oleh khas Melayu Riau termasuk Bolu Kemojo, Ketan Talam, Pisang Kipas, Lopek Bugi, Roti Jala, dan Kopi Liberika Riau.</p>
             </article>
             <article class="about-card">
               <h3>Arsitektur Sistem</h3>
-              <p>Antarmuka React dan Vite, API kasir Node.js (port <code>3001</code>), serta backend Agen AI FastAPI (port <code>8000</code>).</p>
+              <p>Antarmuka Web Kasir (React + Vite), gateway Node.js untuk sesi dan transaksi, serta Backend Agentic AI SiapStok (FastAPI).</p>
             </article>
             <article class="about-card">
-              <h3>Pembaruan v6</h3>
+              <h3>Pembaruan v7</h3>
               <ul>
-                <li>Tampilan Agen AI di ponsel lebih ringkas</li>
-                <li>Agen menjawab harga pasar, pemasok, dan produk saingan</li>
-                <li>Tanggal di seluruh halaman mengikuti hari ini</li>
-                <li>Tutup buku bisa menyebut nama bulan</li>
+                <li>Promo harga satuan dan paket bundling otomatis di kasir</li>
+                <li>Stok produk terhubung ke resep &amp; produksi bahan dapur</li>
+                <li>Pencatatan bahan rusak &amp; validasi uang kembali tunai</li>
+                <li>Tampilan pembayaran dan navigasi lebih rapi</li>
               </ul>
             </article>
             <article class="about-card">
-              <h3>Penyimpanan Data</h3>
-              <p>Seluruh data tersimpan lokal: SQLite untuk Agen AI dan berkas JSON untuk kasir.</p>
+              <h3>Keamanan &amp; Data Lokal</h3>
+              <p>Seluruh data tersimpan 100% lokal di perangkat toko. Hak akses tiap peran diperiksa di server, dan penghapusan pesanan harus disetujui Pemilik.</p>
             </article>
           </div>
         </div>
       </div>
-      <div class="account-action-modal" id="changePasswordModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle"><header class="owner-dialog-heading"><div><h2 id="changePasswordTitle">Ganti kata sandi</h2><p>Perubahan akan diterapkan setelah disetujui Pemilik.</p></div></header><form class="account-settings-form" id="changePasswordForm"><label>Kata sandi saat ini<input type="password" id="settingsCurrentPassword" autocomplete="current-password" required /></label><label>Kata sandi baru<input type="password" id="settingsNewPassword" autocomplete="new-password" minlength="6" required /></label><label>Ulangi kata sandi baru<input type="password" id="settingsConfirmPassword" autocomplete="new-password" minlength="6" required /></label><p class="account-settings-error" id="passwordSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Ajukan perubahan</button></footer></form></section></div>
-      <div class="account-action-modal" id="changeEmailModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeEmailTitle"><header class="owner-dialog-heading"><div><h2 id="changeEmailTitle">Ganti email</h2><p>Perubahan akan diterapkan setelah disetujui Pemilik.</p></div></header><form class="account-settings-form" id="changeEmailForm"><div class="account-current-email"><small>Email saat ini</small><b id="settingsCurrentEmail">—</b></div><label>Kata sandi saat ini<input type="password" id="emailCurrentPassword" autocomplete="current-password" required /></label><label>Email baru<input type="email" id="settingsNewEmail" autocomplete="email" placeholder="contoh@email.com" required /></label><p class="account-settings-error" id="emailSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Ajukan perubahan</button></footer></form></section></div>
+      <div class="account-action-modal" id="changePasswordModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle"><header class="owner-dialog-heading"><div><h2 id="changePasswordTitle">Ganti kata sandi</h2><p>Perubahan akan diterapkan setelah disetujui Pemilik.</p></div></header><form class="account-settings-form" id="changePasswordForm"><label>Kata sandi saat ini<input type="password" id="settingsCurrentPassword" placeholder="Sandi saat ini (demo: 123456)" autocomplete="current-password" required /></label><label>Kata sandi baru<input type="password" id="settingsNewPassword" autocomplete="new-password" minlength="6" required /></label><label>Ulangi kata sandi baru<input type="password" id="settingsConfirmPassword" autocomplete="new-password" minlength="6" required /></label><p class="account-settings-error" id="passwordSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Ajukan perubahan</button></footer></form></section></div>
+      <div class="account-action-modal" id="changeEmailModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeEmailTitle"><header class="owner-dialog-heading"><div><h2 id="changeEmailTitle">Ganti email</h2><p>Perubahan akan diterapkan setelah disetujui Pemilik.</p></div></header><form class="account-settings-form" id="changeEmailForm"><div class="account-current-email"><small>Email saat ini</small><b id="settingsCurrentEmail">—</b></div><label>Kata sandi saat ini<input type="password" id="emailCurrentPassword" placeholder="Sandi saat ini (demo: 123456)" autocomplete="current-password" required /></label><label>Email baru<input type="email" id="settingsNewEmail" autocomplete="email" placeholder="contoh@email.com" required /></label><p class="account-settings-error" id="emailSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Ajukan perubahan</button></footer></form></section></div>
       <div class="account-notice-modal" id="accountNoticeModal" aria-hidden="true"><section class="account-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="accountNoticeTitle"><span class="account-notice-check" aria-hidden="true">✓</span><h2 id="accountNoticeTitle">Permintaan terkirim</h2><p>Perubahan menunggu persetujuan Pemilik. Hubungi Pemilik untuk informasi lebih lanjut.</p><button class="owner-primary-btn" type="button" id="accountNoticeOk">OK</button></section></div>
-      <div class="account-action-modal" id="changeNameModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeNameTitle"><header class="owner-dialog-heading"><div><h2 id="changeNameTitle">Ganti nama</h2><p>Masukkan nama yang akan ditampilkan pada akun.</p></div></header><form class="account-settings-form" id="changeNameForm"><label>Nama baru<input type="text" id="settingsNewName" maxlength="80" autocomplete="name" required /></label><label>Kata sandi saat ini<input type="password" id="nameCurrentPassword" autocomplete="current-password" required /></label><p class="account-settings-error" id="nameSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan nama</button></footer></form></section></div>
+      <div class="account-action-modal" id="changeNameModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeNameTitle"><header class="owner-dialog-heading"><div><h2 id="changeNameTitle">Ganti nama</h2><p>Masukkan nama yang akan ditampilkan pada akun.</p></div></header><form class="account-settings-form" id="changeNameForm"><label>Nama baru<input type="text" id="settingsNewName" maxlength="80" autocomplete="name" required /></label><p class="account-settings-error" id="nameSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan nama</button></footer></form></section></div>
     </main>
   </div>
 

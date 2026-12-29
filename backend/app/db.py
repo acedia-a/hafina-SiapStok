@@ -117,9 +117,35 @@ CREATE TABLE IF NOT EXISTS transactions (
     amount INTEGER,
     payment_method TEXT NOT NULL,
     channel TEXT NOT NULL,
-    note TEXT
+    note TEXT,
+    order_id TEXT,
+    cash_received INTEGER,
+    change_amount INTEGER,
+    ingredients_deducted INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
+
+CREATE TABLE IF NOT EXISTS production_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    menu_id TEXT NOT NULL REFERENCES menu(id),
+    product TEXT NOT NULL,
+    qty INTEGER NOT NULL,
+    ingredients_used_json TEXT NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_production_logs_date ON production_logs(date);
+
+CREATE TABLE IF NOT EXISTS ingredient_losses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    ingredient_id TEXT NOT NULL REFERENCES ingredients(id),
+    qty REAL NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ingredient_losses_date ON ingredient_losses(date);
 
 CREATE TABLE IF NOT EXISTS stock_counts (
     date TEXT NOT NULL,
@@ -233,19 +259,16 @@ CREATE TABLE IF NOT EXISTS supplier_inbox (
 def init_schema(path: Path | str) -> None:
     with session(path) as conn:
         conn.executescript(SCHEMA_SQL)
-
-
-def get_meta(conn: sqlite3.Connection, key: str, default: str = "") -> str:
-    row = conn.execute("SELECT value FROM app_meta WHERE key = ?", (key,)).fetchone()
-    return str(row["value"]) if row else default
-
-
-def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
-    conn.execute(
-        "INSERT INTO app_meta (key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (key, value),
-    )
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(transactions)")}
+        if "order_id" not in columns:
+            conn.execute("ALTER TABLE transactions ADD COLUMN order_id TEXT")
+        if "cash_received" not in columns:
+            conn.execute("ALTER TABLE transactions ADD COLUMN cash_received INTEGER")
+        if "change_amount" not in columns:
+            conn.execute("ALTER TABLE transactions ADD COLUMN change_amount INTEGER")
+        if "ingredients_deducted" not in columns:
+            conn.execute("ALTER TABLE transactions ADD COLUMN ingredients_deducted INTEGER NOT NULL DEFAULT 1")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_transactions_order ON transactions(order_id)")
 
 
 def fail_interrupted_runs(path: Path | str) -> int:

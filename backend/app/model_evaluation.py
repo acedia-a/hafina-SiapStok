@@ -52,7 +52,7 @@ TARGET_LABELS = {"total_porsi": "Porsi/hari", "omzet_estimasi": "Omzet/hari (Rp)
 
 
 def synthetic_daily(days: int = 120, seed: int = 42, start: date = date(2026, 6, 9)) -> pd.DataFrame:
-    """Deret harian SINTETIS (bukan data warung asli).
+    """Deret harian SINTETIS (bukan data toko asli).
 
     Pola: dasar ±28 porsi, akhir pekan lebih ramai, tren naik pelan, noise acak, dan sesekali hari sepi
     (mis. hujan). Bentuk kolom sama dengan `forecasting.aggregate_daily`.
@@ -203,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         agg = synthetic_daily(args.days, args.seed)
         note = (f"Data: **sintetis** ({args.days} hari, seed {args.seed}), dibangkitkan oleh `synthetic_daily` "
-                "karena data asli belum punya tanggal valid. Bukan akurasi pada warung asli.")
+                "karena data asli belum punya tanggal valid. Bukan akurasi pada toko asli.")
 
     results = compare_models(agg, args.splits, args.test_size)
     print(to_markdown(results, note))

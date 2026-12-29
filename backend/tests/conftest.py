@@ -35,7 +35,6 @@ def tmp_settings(tmp_path: Path) -> Settings:
         webhook_secret="rahasia-uji-2026",
         port=8000,
         max_runs_per_hour=30,
-        frontend_dist=tmp_path / "no_dist",
     )
 
 

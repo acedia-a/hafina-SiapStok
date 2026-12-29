@@ -60,7 +60,6 @@ async def verify_groq_connection(
     headers = {"Authorization": f"Bearer {key}"}
     t0 = time.perf_counter()
 
-    # 1. Ambil daftar model aktif dari GET /models
     try:
         resp = await http.get(
             f"{settings.groq_base_url}/models",
@@ -125,7 +124,6 @@ async def verify_groq_connection(
 
     selected_model = ranked[0]
 
-    # 2. Uji panggilan chat ringan (ping 5 token) untuk memastikan akses inferensi berfungsi
     probe_payload = {
         "model": selected_model,
         "messages": [{"role": "user", "content": "Balas satu kata: siap"}],
@@ -146,7 +144,6 @@ async def verify_groq_connection(
                 "message": "Kunci API ditolak saat menguji chat completions.",
                 "key_masked": mask_api_key(key),
             }
-        # Jika 429 pada model pertama, koneksi & autentikasi tetap terbukti valid
         chat_ok = chat_resp.status_code in (200, 429)
     except httpx.HTTPError:
         chat_ok = False

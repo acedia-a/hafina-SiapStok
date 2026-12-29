@@ -1,157 +1,46 @@
-const $ = (id) => document.getElementById(id);
-const modal = $("registerModal");
-const toast = $("toast");
-const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-let toastTimer;
-const DEMO_USERS = window.WebKasirAuth.demoUsers;
-const forgotModal = $("forgotModal");
-function getUsers() {
+const ROLE_PAGES = { pemilik: "pemilik.html", karyawan: "karyawan.html" };
+
+function showLoginError(message) {
+  const el = document.getElementById("loginError");
+  el.textContent = message;
+  el.classList.toggle("show", Boolean(message));
+}
+
+async function openSession(role) {
+  let response;
   try {
-    const users = JSON.parse(localStorage.getItem("webkasir_users") || "{}");
-    return Object.fromEntries(Object.entries(users).map(([email, user]) => [email, window.WebKasirAuth.normalizeUser(user)]));
-  } catch (e) { return {}; }
+    response = await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+  } catch (error) {
+    throw new Error("Server belum dapat dihubungi. Periksa koneksi lalu coba lagi.");
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Server belum siap. Coba lagi beberapa detik.");
+  return result;
 }
 
-function showToast(msg) {
-  toast.textContent = msg;
-  toast.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
-}
+const roleButtons = document.querySelectorAll("[data-demo-role]");
+const setButtonsDisabled = (disabled) => roleButtons.forEach((button) => { button.disabled = disabled; });
 
-function setError(el, msg) {
-  el.textContent = msg;
-  el.classList.toggle("show", Boolean(msg));
-}
-
-function openModal(e) {
-  if (e) e.preventDefault();
-  modal.classList.add("open");
-  modal.setAttribute("aria-hidden", "false");
-  setTimeout(() => $("regName").focus(), 150);
-}
-
-function closeModal(e) {
-  if (e) e.preventDefault();
-  modal.classList.remove("open");
-  modal.setAttribute("aria-hidden", "true");
-}
-
-function closeForgotModal(e) {
-  if (e) e.preventDefault();
-  forgotModal.classList.remove("open");
-  forgotModal.setAttribute("aria-hidden", "true");
-}
-
-document.querySelectorAll(".eye").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const input = $(btn.dataset.target);
-    const show = input.type === "password";
-    input.type = show ? "text" : "password";
-    btn.classList.toggle("is-on", show);
+roleButtons.forEach((button) => {
+  button.addEventListener("click", async () => {
+    showLoginError("");
+    setButtonsDisabled(true);
+    try {
+      const session = await openSession(button.dataset.demoRole);
+      window.WebKasirAuth.setSession(session);
+      window.location.replace(ROLE_PAGES[session.role]);
+    } catch (error) {
+      showLoginError(error.message);
+      setButtonsDisabled(false);
+    }
   });
 });
 
-$("openRegister").addEventListener("click", openModal);
-$("backToLogin").addEventListener("click", closeModal);
-modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
-
-$("forgotLink").addEventListener("click", (e) => {
-  e.preventDefault();
-  forgotModal.classList.add("open");
-  forgotModal.setAttribute("aria-hidden", "false");
-  $("forgotEmail").value = $("loginEmail").value.trim();
-  setTimeout(() => $("forgotEmail").focus(), 100);
-});
-$("closeForgot").addEventListener("click", closeForgotModal);
-forgotModal.addEventListener("click", (e) => { if (e.target === forgotModal) closeForgotModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeForgotModal(); });
-
-$("forgotForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const email = $("forgotEmail").value.trim().toLowerCase();
-  if (!emailRe.test(email)) return setError($("forgotError"), "Masukkan email yang valid.");
-  let requests = [];
-  try {
-    const savedRequests = JSON.parse(localStorage.getItem("webkasir_password_requests") || "[]");
-    requests = Array.isArray(savedRequests) ? savedRequests : [];
-  } catch (error) {}
-  if (!requests.some((request) => request.email === email && request.status === "pending")) {
-    requests.push({ id: `PWD-${Date.now()}`, email, requestedAt: new Date().toISOString(), status: "pending" });
-    localStorage.setItem("webkasir_password_requests", JSON.stringify(requests));
-  }
-  setError($("forgotError"), "");
-  e.target.reset();
-  closeForgotModal();
-  showToast("Permintaan tercatat. Hubungi Pemilik untuk verifikasi identitas.");
-});
-
-const savedEmail = localStorage.getItem("webkasir_email");
-if (savedEmail) { $("loginEmail").value = savedEmail; $("remember").checked = true; }
-
-$("loginForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const email = $("loginEmail").value.trim();
-  const pass = $("loginPassword").value;
-  const err = $("loginError");
-  if (!emailRe.test(email)) return setError(err, "Masukkan email yang valid.");
-  if (pass.length < 6) return setError(err, "Kata sandi minimal 6 karakter.");
-  const users = getUsers();
-  const normalizedEmail = email.toLowerCase();
-  const isDemo = !users[normalizedEmail] && Boolean(DEMO_USERS[normalizedEmail]);
-  const user = users[normalizedEmail] || DEMO_USERS[normalizedEmail];
-  if (user?.deleted) return setError(err, "Akun ini sudah dihapus. Hubungi Pemilik jika perlu bantuan.");
-  if (!user) return setError(err, "Akun belum terdaftar. Silakan Daftar terlebih dahulu.");
-  if (user.frozen === true) return setError(err, "Akun sedang dibekukan. Hubungi Pemilik untuk mengaktifkannya kembali.");
-  if (user.approved === false) return setError(err, "Akun menunggu verifikasi Pemilik. Coba masuk kembali setelah akun disetujui.");
-  try {
-    const matches = await window.WebKasirAuth.verifyPassword(pass, user, isDemo);
-    if (!matches) return setError(err, "Kata sandi tidak sesuai.");
-    if (!isDemo && !user.passwordHash) {
-      Object.assign(user, await window.WebKasirAuth.createPasswordRecord(pass));
-      window.WebKasirAuth.addPasswordHistory(user, "Migrasi akun lama");
-      users[normalizedEmail] = user;
-      localStorage.setItem("webkasir_users", JSON.stringify(users));
-    }
-  } catch (error) {
-    return setError(err, error.message || "Kata sandi tidak dapat diverifikasi.");
-  }
-  setError(err, "");
-  if ($("remember").checked) localStorage.setItem("webkasir_email", normalizedEmail);
-  else localStorage.removeItem("webkasir_email");
-  localStorage.setItem("webkasir_session", JSON.stringify({ name: user.name, role: user.role, email: normalizedEmail }));
-  window.location.href = user.role === "pemilik" ? "pemilik.html" : "karyawan.html";
-});
-
-$("registerForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const err = $("registerError");
-  if (!$("regName").value.trim()) return setError(err, "Nama lengkap wajib diisi.");
-  if (!emailRe.test($("regEmail").value.trim())) return setError(err, "Masukkan email yang valid.");
-  if (!$("regRole").value) return setError(err, "Pilih peran terlebih dahulu.");
-  const role = $("regRole").value;
-  if ($("regPassword").value.length < 6) return setError(err, "Kata sandi minimal 6 karakter.");
-  setError(err, "");
-  const users = getUsers();
-  const email = $("regEmail").value.trim().toLowerCase();
-  if ((users[email] && !users[email].deleted) || DEMO_USERS[email]) return setError(err, "Email ini sudah terdaftar. Silakan masuk dengan akun tersebut.");
-  try {
-    const user = { name: $("regName").value.trim(), role, approved: false, emailHistory: [], passwordHistory: [] };
-    Object.assign(user, await window.WebKasirAuth.createPasswordRecord($("regPassword").value));
-    window.WebKasirAuth.addEmailHistory(user, email, "Pendaftaran");
-    window.WebKasirAuth.addPasswordHistory(user, "Pembuatan akun");
-    users[email] = user;
-  } catch (error) {
-    return setError(err, error.message || "Akun belum dapat dibuat.");
-  }
-  localStorage.setItem("webkasir_users", JSON.stringify(users));
-  $("loginEmail").value = email;
-  setError($("loginError"), "");
-  e.target.reset();
-  closeModal();
-  showToast("Akun dibuat. Tunggu verifikasi Pemilik sebelum masuk.");
-});
+window.addEventListener("pageshow", () => setButtonsDisabled(false));
 
 (function initRumahAdatVoxel3D() {
   const canvas = document.getElementById("riauPixelCanvas");
@@ -180,7 +69,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // Proyeksi kamera 3D
+// Proyeksi kamera 3D
   let cam = { x: -4.2, y: 9.6, z: 33.2, fx: 0, fy: 0, fz: -1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 645 };
 
   function updateCamera() {
@@ -406,7 +295,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     };
   }
 
-  // Latar langit dan pegunungan
+// Latar langit dan pegunungan
   function drawSkyAndBackdrop(c) {
     const grad = ctx.createLinearGradient(0, 0, 0, H * 0.7);
     grad.addColorStop(0, c.skyTop);
@@ -503,7 +392,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     }
   }
 
-  // Halaman dan bayangan
+// Halaman dan bayangan
   function drawGroundAndPlaza(c) {
     poly3D([[-36, 0, -14], [36, 0, -14], [36, 0, 22], [-36, 0, 22]], c.grass, null, 0);
     poly3D([[-36, 0, -6], [-12.5, 0, -6], [-12.5, 0, 20], [-36, 0, 20]], c.grassLight, null, 0);
@@ -533,7 +422,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     );
   }
 
-  // Pohon dan dedaunan
+// Pohon dan dedaunan
   function drawVoxelTree(cx, cz, scale, c) {
     poly3D(
       [
@@ -587,7 +476,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     });
   }
 
-  // Arsitektur Balai Adat Melayu Riau
+// Arsitektur Balai Adat Melayu Riau
   function drawWindowUnit(cx, yBase, w, h, zWall, c) {
     const hw = w * 0.5;
     poly3D(
@@ -1005,7 +894,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     }
   }
 
-  // Elemen halaman depan
+// Elemen halaman depan
   function drawReflectingPond(c) {
     const x0 = 3.5, x1 = 9.8, z0 = 8.4, z1 = 11.7;
     drawBox(x0 - 0.35, 0, z0 - 0.35, x1 + 0.35, 0.34, z1 + 0.35, {
@@ -1092,7 +981,7 @@ $("registerForm").addEventListener("submit", async (e) => {
     });
   }
 
-  // Siklus render
+// Siklus render
   function render() {
     setupHiDPI();
     hoverX += (targetHoverX - hoverX) * 0.08;

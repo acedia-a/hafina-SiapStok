@@ -39,6 +39,41 @@ class StockCountUpdate(BaseModel):
     closing: float = Field(ge=0)
 
 
+class IngredientRestockBody(BaseModel):
+    add_qty: float = Field(..., gt=0, le=100000)
+
+
+class ProductProductionBody(BaseModel):
+    product_name: str = Field(min_length=1, max_length=120)
+    qty: int = Field(..., ge=1, le=10000)
+    note: str | None = Field(default=None, max_length=240)
+
+
+class IngredientDeductBody(BaseModel):
+    qty: float = Field(..., gt=0, le=100000)
+    reason: str = Field(default="Bahan rusak / kecelakaan kerja", min_length=2, max_length=240)
+
+
+class RecipeItemInput(BaseModel):
+    ingredient_id: str | None = None
+    name: str | None = None
+    qty_per_portion: float = Field(..., gt=0, le=100000)
+    unit: str = Field(default="kg", min_length=1, max_length=24)
+    initial_stock: float = Field(default=0.0, ge=0, le=1000000)
+    min_stock: float = Field(default=2.0, ge=0, le=1000000)
+    pack_size: float = Field(default=1.0, gt=0, le=100000)
+    unit_price: int = Field(default=15000, ge=0, le=100000000)
+    supplier_id: str = Field(default="S01", min_length=1, max_length=20)
+
+
+class MenuCreateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    price: int = Field(..., ge=1, le=100000000)
+    category: str = Field(default="Makanan", min_length=1, max_length=40)
+    initial_stock: int = Field(default=0, ge=0, le=10000)
+    recipe: list[RecipeItemInput] = Field(min_length=1, max_length=30)
+
+
 class LLMVerifyRequest(BaseModel):
     api_key: str | None = Field(default=None, max_length=250)
     model_pin: str | None = Field(default=None, max_length=120)

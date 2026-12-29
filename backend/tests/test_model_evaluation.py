@@ -52,7 +52,7 @@ def test_predict_with_7_to_9_days_falls_back_instead_of_predicting_zero():
 def test_predict_regression_is_recursive_and_non_negative():
     result = predict_days(_txs(20), FORECAST_MENU, days=10)
     assert result["metode"] == "regression"
-    assert result["mae_tipe"] == "in-sample"
+    assert result["mae_omzet"] is None  # 20 hari belum cukup untuk menyisihkan 14 hari data uji
     assert len(result["prediksi"]) == 10
     assert all(p["prediksi_porsi"] >= 0 and p["prediksi_omzet"] >= 0 for p in result["prediksi"])
     dates = [p["tanggal"] for p in result["prediksi"]]
@@ -102,3 +102,9 @@ def test_markdown_table_keeps_model_names_intact():
     assert "Random Forest (50 pohon, depth 5)" in md  # regresi: koma tidak boleh berubah jadi titik
     assert md.count("**") >= 4  # pemenang MAE ditebalkan
     assert md.splitlines()[0] == "catatan"
+
+
+def test_reported_error_comes_from_unseen_days():
+    result = predict_days(_txs(60), FORECAST_MENU, days=1)
+    assert result["mae_tipe"] == "data uji 14 hari terakhir"
+    assert result["mae_omzet"] >= 0 and result["mae_porsi"] >= 0

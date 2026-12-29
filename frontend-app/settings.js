@@ -1,12 +1,8 @@
 const settingsEmailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SETTINGS_REQUEST_KEY = "webkasir_account_change_requests";
 
-function settingsReadUsers() {
-  try { return JSON.parse(localStorage.getItem("webkasir_users") || "{}"); } catch (e) { return {}; }
-}
-
 function settingsReadSession() {
-  try { return JSON.parse(localStorage.getItem("webkasir_session") || "{}"); } catch (e) { return {}; }
+  return window.WebKasirAuth ? window.WebKasirAuth.getSession() : {};
 }
 
 function settingsReadRequests() {
@@ -23,20 +19,13 @@ function settingsShowError(id, message) {
   element.classList.toggle("show", Boolean(message));
 }
 
-function settingsCurrentAccount(users, email) {
-  const normalizedEmail = String(email || "").toLowerCase();
-  const isDemo = !users[normalizedEmail] && Boolean(window.WebKasirAuth.demoUsers[normalizedEmail]);
-  return { user: users[normalizedEmail] || window.WebKasirAuth.demoUsers[normalizedEmail], isDemo, email: normalizedEmail };
-}
-
-function settingsRequestId() {
-  return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
 function settingsRequestStatus(type, email) {
   const target = document.getElementById(type === "email" ? "emailRequestStatus" : "passwordRequestStatus");
   if (!target) return;
-  const request = settingsReadRequests().filter((item) => item.email === email && item.type === type).sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""))[0];
+  const reqType = type === "email" ? "email" : "sandi";
+  const request = settingsReadRequests()
+    .filter((item) => String(item.email || "").toLowerCase() === String(email || "").toLowerCase() && item.type === reqType)
+    .sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""))[0];
   if (!request) { target.textContent = ""; return; }
   const message = request.status === "pending"
     ? "Menunggu persetujuan Pemilik. Perubahan belum diterapkan."
@@ -49,6 +38,14 @@ function settingsRequestStatus(type, email) {
   target.classList.toggle("is-pending", request.status === "pending");
   target.classList.toggle("is-rejected", request.status === "rejected");
   target.classList.toggle("is-approved", request.status === "approved");
+}
+
+function refreshAllSettingsStatuses() {
+  const email = String(settingsReadSession().email || "").toLowerCase();
+  const currentEmailEl = document.getElementById("settingsCurrentEmail");
+  if (currentEmailEl && email) currentEmailEl.textContent = email;
+  settingsRequestStatus("email", email);
+  settingsRequestStatus("password", email);
 }
 
 function closeAccountActionModal(modal) {
@@ -98,8 +95,10 @@ document.querySelectorAll(".account-settings").forEach((settingsView) => {
     const openButton = event.target.closest("[data-open-account-action]");
     if (openButton) {
       const modalId = { password: "changePasswordModal", email: "changeEmailModal", name: "changeNameModal" }[openButton.dataset.openAccountAction];
-      const modal = document.getElementById(modalId);
+      const modal = modalId ? document.getElementById(modalId) : null;
+      if (!modal) return;
       if (modalId === "changeNameModal") document.getElementById("settingsNewName").value = settingsReadSession().name || "";
+      if (modalId === "changeEmailModal") refreshAllSettingsStatuses();
       modal.classList.add("is-open");
       modal.setAttribute("aria-hidden", "false");
       document.body.classList.add("account-action-open");
@@ -113,6 +112,13 @@ document.querySelectorAll(".account-settings").forEach((settingsView) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  const noticeModal = document.querySelector(".account-notice-modal.is-open");
+  if (noticeModal) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeAccountNotice();
+    return;
+  }
   const openModal = document.querySelector(".account-action-modal.is-open");
   if (!openModal) return;
   event.preventDefault();
@@ -120,163 +126,72 @@ document.addEventListener("keydown", (event) => {
   closeAccountActionModal(openModal);
 }, true);
 
-const settingsEmailSession = settingsReadSession();
-const settingsCurrentEmail = document.getElementById("settingsCurrentEmail");
-if (settingsCurrentEmail) settingsCurrentEmail.textContent = settingsEmailSession.email || "Email belum tersedia";
-settingsRequestStatus("email", String(settingsEmailSession.email || "").toLowerCase());
-settingsRequestStatus("password", String(settingsEmailSession.email || "").toLowerCase());
-
-document.getElementById("changePasswordForm").addEventListener("submit", async (event) => {
+document.getElementById("changePasswordForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const errorId = "passwordSettingsError";
-  const session = settingsReadSession();
-  const email = String(session.email || "").toLowerCase();
-  if (!["pemilik", "karyawan"].includes(session.role)) return settingsShowError(errorId, "Hanya akun pemilik atau karyawan yang dapat mengajukan perubahan.");
-  const users = settingsReadUsers();
-  const { user, isDemo } = settingsCurrentAccount(users, email);
-  const current = document.getElementById("settingsCurrentPassword").value;
-  const next = document.getElementById("settingsNewPassword").value;
+  const currentPassword = document.getElementById("settingsCurrentPassword").value;
+  const newPassword = document.getElementById("settingsNewPassword").value;
   const confirmPassword = document.getElementById("settingsConfirmPassword").value;
-  let matches = false;
-  try { matches = Boolean(user && await window.WebKasirAuth.verifyPassword(current, user, isDemo)); }
-  catch (error) { return settingsShowError(errorId, error.message || "Kata sandi tidak dapat diverifikasi."); }
-  if (!matches) return settingsShowError(errorId, "Kata sandi saat ini tidak sesuai.");
-  if (next.length < 6) return settingsShowError(errorId, "Kata sandi baru minimal 6 karakter.");
-  if (next !== confirmPassword) return settingsShowError(errorId, "Ulangi kata sandi baru dengan benar.");
-
-  if (session.role === "pemilik") {
-    try {
-      const updated = { ...user, ...(await window.WebKasirAuth.createPasswordRecord(next)) };
-      delete updated.defaultPassword;
-      window.WebKasirAuth.addPasswordHistory(updated, "Kata sandi diubah oleh Pemilik");
-      users[email] = updated;
-      localStorage.setItem("webkasir_users", JSON.stringify(users));
-      closeAccountActionModal(document.getElementById("changePasswordModal"));
-      showToast("Kata sandi berhasil diperbarui.");
-    } catch (error) {
-      settingsShowError(errorId, error.message || "Kata sandi belum dapat diperbarui.");
-    }
-    return;
-  }
-
-  const requests = settingsReadRequests();
-  if (requests.some((request) => request.email === email && request.type === "password" && request.status === "pending")) return settingsShowError(errorId, "Permintaan perubahan kata sandi Anda masih menunggu persetujuan Pemilik.");
+  if (!currentPassword) return settingsShowError(errorId, "Kata sandi saat ini wajib diisi.");
+  if (newPassword.length < 6) return settingsShowError(errorId, "Kata sandi baru minimal 6 karakter.");
+  if (newPassword !== confirmPassword) return settingsShowError(errorId, "Konfirmasi kata sandi baru tidak cocok.");
   try {
-    const newPasswordRecord = await window.WebKasirAuth.createPasswordRecord(next);
-    requests.push({ id: settingsRequestId(), type: "password", email, name: session.name || user.name || email, role: session.role, newPasswordRecord, requestedAt: new Date().toISOString(), status: "pending" });
-    localStorage.setItem(SETTINGS_REQUEST_KEY, JSON.stringify(requests));
-    event.target.reset();
-    settingsShowError(errorId, "");
+    const res = await window.WebKasirSync.changePassword({ currentPassword, newPassword });
     closeAccountActionModal(document.getElementById("changePasswordModal"));
-    settingsRequestStatus("password", email);
-    showAccountNotice();
+    refreshAllSettingsStatuses();
+    if (res.applied) showToast("Kata sandi berhasil diperbarui.");
+    else showAccountNotice();
   } catch (error) {
-    settingsShowError(errorId, error.message || "Permintaan belum dapat dikirim.");
+    settingsShowError(errorId, error.message || "Kata sandi belum dapat diperbarui.");
   }
 });
 
-document.getElementById("changeEmailForm").addEventListener("submit", async (event) => {
+document.getElementById("changeEmailForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const errorId = "emailSettingsError";
   const session = settingsReadSession();
-  const oldEmail = String(session.email || "").toLowerCase();
-  if (!["pemilik", "karyawan"].includes(session.role)) return settingsShowError(errorId, "Hanya akun pemilik atau karyawan yang dapat mengajukan perubahan.");
-  const users = settingsReadUsers();
-  const { user, isDemo } = settingsCurrentAccount(users, oldEmail);
   const currentPassword = document.getElementById("emailCurrentPassword").value;
   const newEmail = document.getElementById("settingsNewEmail").value.trim().toLowerCase();
-  let matches = false;
-  try { matches = Boolean(user && await window.WebKasirAuth.verifyPassword(currentPassword, user, isDemo)); }
-  catch (error) { return settingsShowError(errorId, error.message || "Kata sandi tidak dapat diverifikasi."); }
-  if (!matches) return settingsShowError(errorId, "Kata sandi saat ini tidak sesuai.");
-  if (!settingsEmailRe.test(newEmail)) return settingsShowError(errorId, "Masukkan email baru yang valid.");
-  if (newEmail === oldEmail) return settingsShowError(errorId, "Gunakan email yang berbeda dari email saat ini.");
-  if ((users[newEmail] && !users[newEmail].deleted) || window.WebKasirAuth.demoUsers[newEmail]) return settingsShowError(errorId, "Email tersebut sudah digunakan akun lain.");
-
-  if (session.role === "pemilik") {
-    try {
-      const updated = { ...user };
-      if (!updated.passwordHash) Object.assign(updated, await window.WebKasirAuth.createPasswordRecord(currentPassword));
-      delete updated.defaultPassword;
-      if (!Array.isArray(updated.emailHistory) || !updated.emailHistory.length) window.WebKasirAuth.addEmailHistory(updated, oldEmail, "Email sebelum perubahan");
-      window.WebKasirAuth.addEmailHistory(updated, newEmail, "Email diubah oleh Pemilik");
-      users[newEmail] = updated;
-      users[oldEmail] = { deleted: true };
-      localStorage.setItem("webkasir_session", JSON.stringify({ ...session, email: newEmail }));
-      window.dispatchEvent(new CustomEvent("accountemailchange", { detail: { email: newEmail } }));
-      localStorage.setItem("webkasir_users", JSON.stringify(users));
-      if (localStorage.getItem("webkasir_email")) localStorage.setItem("webkasir_email", newEmail);
-      document.getElementById("settingsCurrentEmail").textContent = newEmail;
-      closeAccountActionModal(document.getElementById("changeEmailModal"));
-      showToast("Email berhasil diperbarui.");
-    } catch (error) {
-      settingsShowError(errorId, error.message || "Email belum dapat diperbarui.");
-    }
-    return;
-  }
-
-  const requests = settingsReadRequests();
-  if (requests.some((request) => request.email === oldEmail && request.type === "email" && request.status === "pending")) return settingsShowError(errorId, "Permintaan perubahan email Anda masih menunggu persetujuan Pemilik.");
+  if (!currentPassword) return settingsShowError(errorId, "Kata sandi saat ini wajib diisi.");
+  if (!settingsEmailRe.test(newEmail)) return settingsShowError(errorId, "Masukkan alamat email baru yang valid.");
+  if (newEmail === String(session.email || "").toLowerCase()) return settingsShowError(errorId, "Email baru sama dengan email saat ini.");
   try {
-    const migrationPasswordRecord = !user.passwordHash ? await window.WebKasirAuth.createPasswordRecord(currentPassword) : null;
-    requests.push({ id: settingsRequestId(), type: "email", email: oldEmail, newEmail, name: session.name || user.name || oldEmail, role: session.role, migrationPasswordRecord, requestedAt: new Date().toISOString(), status: "pending" });
-    localStorage.setItem(SETTINGS_REQUEST_KEY, JSON.stringify(requests));
-    event.target.reset();
-    settingsShowError(errorId, "");
+    const res = await window.WebKasirSync.changeEmail({ currentPassword, newEmail });
     closeAccountActionModal(document.getElementById("changeEmailModal"));
-    settingsRequestStatus("email", oldEmail);
-    showAccountNotice();
+    if (res.applied) {
+      window.WebKasirAuth.setSession({ ...session, email: res.email, token: res.token || session.token });
+      window.dispatchEvent(new CustomEvent("accountemailchange", { detail: { email: res.email, token: res.token } }));
+      refreshAllSettingsStatuses();
+      showToast("Email akun berhasil diperbarui.");
+    } else {
+      refreshAllSettingsStatuses();
+      showAccountNotice();
+    }
   } catch (error) {
-    settingsShowError(errorId, error.message || "Permintaan belum dapat dikirim.");
+    settingsShowError(errorId, error.message || "Email belum dapat diperbarui.");
   }
 });
 
-document.getElementById("changeNameForm").addEventListener("submit", async (event) => {
+document.getElementById("changeNameForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const errorId = "nameSettingsError";
-  const session = settingsReadSession();
-  const email = String(session.email || "").toLowerCase();
-  if (!["pemilik", "karyawan"].includes(session.role)) return settingsShowError(errorId, "Hanya akun pemilik atau karyawan yang dapat mengganti nama.");
-  const users = settingsReadUsers();
-  const { user, isDemo } = settingsCurrentAccount(users, email);
-  const name = document.getElementById("settingsNewName").value.trim();
-  const currentPassword = document.getElementById("nameCurrentPassword").value;
-  if (!name) return settingsShowError(errorId, "Nama baru wajib diisi.");
-  if (name.length > 80) return settingsShowError(errorId, "Nama maksimal 80 karakter.");
-  let matches = false;
-  try { matches = Boolean(user && await window.WebKasirAuth.verifyPassword(currentPassword, user, isDemo)); }
-  catch (error) { return settingsShowError(errorId, error.message || "Kata sandi tidak dapat diverifikasi."); }
-  if (!matches) return settingsShowError(errorId, "Kata sandi saat ini tidak sesuai.");
+  const requestedName = document.getElementById("settingsNewName").value.trim();
+  if (!requestedName) return settingsShowError(errorId, "Nama baru wajib diisi.");
   try {
-    const updated = { ...user, name };
-    if (name !== String(user.name || "")) window.WebKasirAuth.addNameHistory(updated, user.name || "—", name, "Nama diubah oleh pengguna");
-    if (!updated.passwordHash && updated.defaultPassword) {
-      Object.assign(updated, await window.WebKasirAuth.createPasswordRecord(currentPassword));
-      window.WebKasirAuth.addPasswordHistory(updated, "Akun demo dimigrasikan");
-      delete updated.defaultPassword;
-    }
-    users[email] = updated;
-    localStorage.setItem("webkasir_users", JSON.stringify(users));
-    const nextSession = { ...session, name };
-    localStorage.setItem("webkasir_session", JSON.stringify(nextSession));
+    const { name } = await window.WebKasirSync.renameAccount(requestedName);
+    window.WebKasirAuth.setSession({ ...settingsReadSession(), name });
     const nameElement = document.getElementById("userName");
     const avatarElement = document.getElementById("userAvatar");
-    const initials = name.trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
     if (nameElement) nameElement.textContent = name;
-    if (avatarElement) avatarElement.textContent = initials;
-    event.target.reset();
-    settingsShowError(errorId, "");
+    if (avatarElement) avatarElement.textContent = name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
     closeAccountActionModal(document.getElementById("changeNameModal"));
     showToast("Nama akun berhasil diperbarui.");
   } catch (error) {
-    settingsShowError(errorId, error.message || "Nama belum dapat diperbarui.");
+    settingsShowError(errorId, error.message);
   }
 });
 
 window.addEventListener("storage", (event) => {
-  if (event.key === SETTINGS_REQUEST_KEY) {
-    const email = String(settingsReadSession().email || "").toLowerCase();
-    settingsRequestStatus("email", email);
-    settingsRequestStatus("password", email);
-  }
+  if (event.key === SETTINGS_REQUEST_KEY || event.key === "webkasir_users") refreshAllSettingsStatuses();
 });
+refreshAllSettingsStatuses();

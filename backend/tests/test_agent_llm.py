@@ -20,7 +20,6 @@ def _llm_settings(tmp_path) -> Settings:
         cache_dir=tmp_path / "cache",
         business_date="2026-06-15",
         auto_reseed_daily=False,
-        frontend_dist=tmp_path / "no_dist",
     )
 
 

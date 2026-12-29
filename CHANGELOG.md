@@ -2,6 +2,21 @@
 
 Catatan: v1 s.d. v6 direkonstruksi pada 29 Desember 2026 dari versi awal dan versi terkini proyek.
 
+## v7 · Audit menyeluruh
+
+1. **Audit sistem.** Gateway Node.js dengan sesi dan hak akses di server, data kasir dan agen disatukan, masuk lewat tombol peran, berkas deployment, dan tes regresi.
+2. **Komentar dibersihkan.** Tersisa komentar penanda awal bagian kode.
+3. **Bahasa dirapikan.** Istilah dan kalimat di antarmuka, jawaban agen, dan dokumen diseragamkan.
+
+Perubahan di luar daftar yang masuk ke versi ini:
+
+- Promo harga satuan dan paket bundling
+- Resep, produksi, restok, dan pencatatan bahan rusak
+- Tool agen ke-10: katalog menu (`get_menu_catalog`)
+- Konfirmasi barang PO diterima, stok bertambah
+- Laporan penjualan dalam format Excel
+- Animasi gulir dan tampilan pemuatan
+
 ## v6 · Agen lebih luas dan tanggal berjalan
 
 1. **Agen AI di ponsel.** Jendela lebih pendek, header ringkas, dan tidak menutupi halaman.

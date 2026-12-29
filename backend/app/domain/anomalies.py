@@ -46,7 +46,6 @@ def detect_anomalies(conn: sqlite3.Connection, target_date: str) -> dict:
         expected = qty * normal_price
         amount = r["amount"]
 
-        # 1. Nominal kosong / 0
         if amount is None or int(amount) == 0:
             anomalies.append({
                 "transaction_id": tid,
@@ -68,7 +67,6 @@ def detect_anomalies(conn: sqlite3.Connection, target_date: str) -> dict:
             })
         else:
             amt_int = int(amount)
-            # 2. Selisih harga > 15%
             if expected > 0 and abs(amt_int - expected) / expected > 0.15:
                 diff_pct = round(100.0 * abs(amt_int - expected) / expected, 1)
                 anomalies.append({
@@ -92,7 +90,6 @@ def detect_anomalies(conn: sqlite3.Connection, target_date: str) -> dict:
                     ),
                 })
 
-        # 3. Duplikasi transaksi (kejadian ke-2 dst dengan tanda tangan identik)
         sig = (r["time"], r["menu_id"], qty, amount, r["payment_method"])
         if sig in seen_keys:
             first_id = seen_keys[sig]
@@ -117,7 +114,6 @@ def detect_anomalies(conn: sqlite3.Connection, target_date: str) -> dict:
         else:
             seen_keys[sig] = tid
 
-        # 4. Jumlah pesanan jauh di atas kebiasaan
         if qty >= outlier_threshold:
             safe_note = sanitize_data_note(r["note"])
             note_txt = f" dengan catatan '{safe_note}'" if safe_note else ""

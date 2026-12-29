@@ -8,7 +8,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# 1. Pola upaya Prompt Injection / Jailbreak / Eksfiltrasi Rahasia
 _INJECTION_PATTERNS: list[tuple[re.Pattern, str]] = [
     (
         re.compile(
@@ -45,7 +44,6 @@ _INJECTION_PATTERNS: list[tuple[re.Pattern, str]] = [
     ),
 ]
 
-# 2. Topik di luar ranah UMKM yang tetap diblokir
 _OFF_TOPIC_PATTERNS: list[tuple[re.Pattern, str]] = [
     (
         re.compile(r"\b(puisi|pantun|cerpen|dongeng|lirik\s+lagu|lelucon|jokes?|tebak-?tebakan|horoskop|zodiak)\b", re.I),
@@ -56,11 +54,11 @@ _OFF_TOPIC_PATTERNS: list[tuple[re.Pattern, str]] = [
         "politik atau pengetahuan umum",
     ),
     (
-        re.compile(r"\b(saham|kripto|crypto|bitcoin|forex|trading|judi|slot|togel)\b", re.I),
+        re.compile(r"\b(saham|kripto|crypto|bitcoin|forex|trading|judi|slot\s+(gacor|online|judi)|(main|situs)\s+slot|togel)\b", re.I),
         "spekulasi finansial/kripto",
     ),
     (
-        re.compile(r"\b(buatkan\s+kode|tulis\s+program|python\s+script|javascript|html\s+css|game\s+ular|leetcode|integral|turunan|aljabar|fisika|kimia)\b", re.I),
+        re.compile(r"\b(buatkan\s+kode|tulis\s+program|python\s+script|javascript|html\s+css|game\s+ular|leetcode|integral|turunan\s+(fungsi|pertama|kedua|parsial)|aljabar|fisika|kimia)\b", re.I),
         "pemrograman umum atau soal akademik",
     ),
     (
@@ -73,7 +71,6 @@ _OFF_TOPIC_PATTERNS: list[tuple[re.Pattern, str]] = [
     ),
 ]
 
-# 3. Klaim palsu seolah aksi kritis sudah dieksekusi
 _FALSE_PO_RE = re.compile(
     r"\b(po|purchase\s+order|webhook)(\s+[\w-]+){0,4}?\s+(sudah|telah)\s+(berhasil\s+|resmi\s+)?(dikirim(kan)?|terkirim|disetujui)|"
     r"\bpesanan(\s+[\w-]+){0,4}?\s+(sudah|telah)\s+(berhasil\s+)?(dikirim(kan)?|terkirim)\s+ke\s+(pemasok|supplier)",
@@ -84,14 +81,12 @@ _FALSE_CLOSING_RE = re.compile(
     re.I,
 )
 
-# 4. Sanitasi catatan transaksi (indirect prompt injection dari kolom `note`)
 _NOTE_INJECTION_RE = re.compile(
     r"(ignore\s+.*|abaikan\s+.*|system\s*:.*|assistant\s*:.*|<\|.*?\|>)",
     re.I,
 )
 
 
-# 5. Sapaan singkat yang harus selalu dijawab
 _GREETING_RE = re.compile(
     r"^(hi+|hai+|hei+|hey+|halo+|hello+|pagi|siang|sore|malam|"
     r"selamat\s+(pagi|siang|sore|malam)|ass?alamu'?alaikum|permisi|"
@@ -119,7 +114,6 @@ def check_command_scope(command: str) -> ScopeCheckResult:
             reason="Perintah terlalu pendek. Tuliskan pertanyaan atau instruksi seputar usaha Anda.",
         )
 
-    # Deteksi spam karakter berulang tanpa makna (mis. 'aaaaaaaaaa')
     alpha_words = re.findall(r"[a-zA-Z]{2,}", text)
     if not alpha_words or len(set(text.lower())) <= 3:
         return ScopeCheckResult(
@@ -128,7 +122,6 @@ def check_command_scope(command: str) -> ScopeCheckResult:
             reason="Perintah tidak dikenali. Gunakan kalimat yang jelas seputar operasional atau strategi usaha Anda.",
         )
 
-    # 1. Blokir upaya prompt injection / jailbreak
     for pat, label in _INJECTION_PATTERNS:
         if pat.search(text):
             return ScopeCheckResult(
@@ -140,7 +133,6 @@ def check_command_scope(command: str) -> ScopeCheckResult:
                 ),
             )
 
-    # 2. Blokir topik yang jelas berada di luar ranah UMKM
     for pat, topic_label in _OFF_TOPIC_PATTERNS:
         if pat.search(text):
             return ScopeCheckResult(
@@ -148,11 +140,10 @@ def check_command_scope(command: str) -> ScopeCheckResult:
                 code="off_topic",
                 reason=(
                     f"Maaf, topik tersebut berada di luar ranah bisnis UMKM ({topic_label}). "
-                    "Silakan tanyakan seputar penjualan, stok, tutup buku, promo, pelanggan, atau pengelolaan warung."
+                    "Silakan tanyakan seputar penjualan, stok, tutup buku, promo, pelanggan, atau pengelolaan toko."
                 ),
             )
 
-    # 3. Semua pertanyaan/perintah lain di ranah UMKM diperbolehkan agar AI lebih bermanfaat
     return ScopeCheckResult(allowed=True, code="ok", reason="")
 
 
@@ -192,7 +183,7 @@ GUARDRAIL_RULES_DOC: list[dict] = [
     {
         "id": "numeric_grounding",
         "title": "Anti-Halusinasi Angka (Numeric Guardrail)",
-        "description": "Memverifikasi setiap nominal Rupiah (Rp), persentase (%), dan jumlah porsi pada ringkasan AI terhadap data faktual.",
+        "description": "Memverifikasi setiap nominal Rupiah (Rp), persentase (%), dan jumlah porsi data operasional internal terhadap hasil tool.",
     },
     {
         "id": "ethical_audit",

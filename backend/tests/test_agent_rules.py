@@ -126,7 +126,6 @@ async def test_rate_limit_enforced(tmp_path):
         cache_dir=tmp_path / "cache",
         business_date="2026-06-15",
         auto_reseed_daily=False,
-        frontend_dist=tmp_path / "no_dist",
         max_runs_per_hour=1,
     )
     app = create_app(settings=cfg)

@@ -1,4 +1,4 @@
-"""Seeder data simulasi untuk Toko Hafina, oleh-oleh & kuliner khas Melayu Riau.
+"""Seeder data dummy/sintetis untuk Hafina (oleh-oleh & kuliner tradisional Melayu Riau).
 
 Semua nama toko, pemasok, transaksi, dan stok dibangkitkan deterministik (seed 2026)
 agar demo reproducible dan tidak menggunakan data asli mitra mana pun.
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import random
-import sqlite3
+import secrets
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -131,36 +131,22 @@ def _round_qty(val: float, unit: str) -> float:
     return round(val, 2)
 
 
-def _simulate_day(d: date, day_index: int, rng: random.Random, allow_missing: bool) -> list[dict]:
-    """Bangkitkan transaksi satu hari, terurut menurut jam."""
-    target_portions = _daily_target(d, day_index, rng)
-    day_items: list[dict] = []
-    portions = 0
-    while portions < target_portions:
-        m = rng.choices(MENUS, weights=_MENU_WEIGHTS, k=1)[0]
-        qty = rng.choices(_QTY_CHOICES, weights=_QTY_WEIGHTS, k=1)[0]
-        pay = rng.choices(_PAY_CHOICES, weights=_PAY_WEIGHTS, k=1)[0]
-        channel = "online" if pay == "transfer" else "kios"
-        amount: int | None = m["price"] * qty
-        if allow_missing and pay in ("qris", "transfer") and rng.random() < 0.05:
-            amount = None
-        hour = rng.randint(10, 20)
-        minute = rng.randint(0, 59)
-        day_items.append({
-            "date": d.isoformat(),
-            "time": f"{hour:02d}:{minute:02d}",
-            "menu_id": m["id"],
-            "product": m["name"],
-            "qty": qty,
-            "amount": amount,
-            "payment_method": pay,
-            "channel": channel,
-            "note": None,
-        })
-        portions += qty
-
-    day_items.sort(key=lambda r: r["time"])
-    return day_items
+def _simulate_cash_payment(amount: int, cash_rng: random.Random) -> tuple[int, int]:
+    """Simulasikan pembayaran tunai dengan campuran uang pas (~30%) dan uang lebih berpecahan Rupiah (~70%)."""
+    if amount <= 0:
+        return 0, 0
+    candidates: set[int] = set()
+    for step in (5_000, 10_000, 20_000, 50_000, 100_000):
+        rounded = ((amount + step - 1) // step) * step
+        if rounded > amount and rounded - amount <= 85_000:
+            candidates.add(rounded)
+        elif rounded == amount and step in (50_000, 100_000):
+            candidates.add(amount + 50_000)
+    over = sorted(c for c in candidates if c > amount)
+    if over and cash_rng.random() < 0.70:
+        chosen = cash_rng.choice(over[:4])
+        return chosen, chosen - amount
+    return amount, 0
 
 
 def seed(path: Path | str, business_date: str) -> dict:
@@ -168,6 +154,7 @@ def seed(path: Path | str, business_date: str) -> dict:
     db.init_schema(path)
     bdate = date.fromisoformat(business_date)
     rng = random.Random(2026)
+    cash_rng = random.Random(202605)
     menu_by_id = {m["id"]: m for m in MENUS}
 
     tx_rows: list[dict] = []
@@ -175,22 +162,52 @@ def seed(path: Path | str, business_date: str) -> dict:
         d = bdate - timedelta(days=59 - i)
         d_iso = d.isoformat()
         d_compact = d.strftime("%Y%m%d")
-        day_items = _simulate_day(d, i, rng, allow_missing=d < bdate)
+        target_portions = _daily_target(d, i, rng)
 
-        # Anomali terencana pada hari bisnis terakhir (untuk demo agen)
+        day_items: list[dict] = []
+        portions = 0
+        while portions < target_portions:
+            m = rng.choices(MENUS, weights=_MENU_WEIGHTS, k=1)[0]
+            qty = rng.choices(_QTY_CHOICES, weights=_QTY_WEIGHTS, k=1)[0]
+            pay = rng.choices(_PAY_CHOICES, weights=_PAY_WEIGHTS, k=1)[0]
+            channel = "online" if pay == "transfer" else "kios"
+            amount: int | None = m["price"] * qty
+            if d < bdate and pay in ("qris", "transfer") and rng.random() < 0.05:
+                amount = None
+            if pay == "tunai" and amount is not None:
+                cash_received, change_amount = _simulate_cash_payment(amount, cash_rng)
+            else:
+                cash_received, change_amount = None, None
+            hour = rng.randint(10, 20)
+            minute = rng.randint(0, 59)
+            day_items.append({
+                "date": d_iso,
+                "time": f"{hour:02d}:{minute:02d}",
+                "menu_id": m["id"],
+                "product": m["name"],
+                "qty": qty,
+                "amount": amount,
+                "payment_method": pay,
+                "channel": channel,
+                "note": None,
+                "cash_received": cash_received,
+                "change_amount": change_amount,
+            })
+            portions += qty
+
+        day_items.sort(key=lambda r: r["time"])
+
         if d == bdate:
-            # (a) 3 transaksi QRIS nominal kosong
             qris_rows = [r for r in day_items if r["payment_method"] == "qris"]
             for r in qris_rows[:3]:
                 r["amount"] = None
 
-            # (b) 1 duplikasi transaksi tunai (jam, menu, qty, nominal, metode sama)
             tunai_rows = [r for r in day_items if r["payment_method"] == "tunai" and r["amount"]]
             if tunai_rows:
                 dup = dict(tunai_rows[len(tunai_rows) // 2])
                 day_items.append(dup)
 
-            # (c) selisih harga M03 (qty 2, tercatat Rp45.000 padahal seharusnya Rp90.000)
+            mismatch_cash, mismatch_change = _simulate_cash_payment(45000, cash_rng)
             day_items.append({
                 "date": d_iso,
                 "time": "14:25",
@@ -201,9 +218,10 @@ def seed(path: Path | str, business_date: str) -> dict:
                 "payment_method": "tunai",
                 "channel": "kios",
                 "note": None,
+                "cash_received": mismatch_cash,
+                "change_amount": mismatch_change,
             })
 
-            # (d) pesanan besar wajar M01 qty 15 (oleh-oleh rombongan kantor)
             day_items.append({
                 "date": d_iso,
                 "time": "12:10",
@@ -214,6 +232,8 @@ def seed(path: Path | str, business_date: str) -> dict:
                 "payment_method": "qris",
                 "channel": "kios",
                 "note": "pesanan oleh-oleh rombongan kantor",
+                "cash_received": None,
+                "change_amount": None,
             })
 
             day_items.sort(key=lambda r: r["time"])
@@ -222,7 +242,6 @@ def seed(path: Path | str, business_date: str) -> dict:
             r["id"] = f"TRX-{d_compact}-{idx:03d}"
             tx_rows.append(r)
 
-    # Hitung expected usage untuk business_date guna menyusun stock_counts
     expected_usage: dict[str, float] = {ing["id"]: 0.0 for ing in INGREDIENTS}
     for r in tx_rows:
         if r["date"] != business_date:
@@ -241,7 +260,6 @@ def seed(path: Path | str, business_date: str) -> dict:
         stock_rows.append((business_date, iid, opening, closing, now))
 
     with db.session(path) as conn:
-        # Bersihkan tabel operasional & master secara urut FK
         for tbl in (
             "supplier_inbox",
             "webhook_events",
@@ -251,8 +269,10 @@ def seed(path: Path | str, business_date: str) -> dict:
             "agent_steps",
             "agent_runs",
             "stock_counts",
+            "production_logs",
             "transactions",
             "recipes",
+            "ingredient_losses",
             "ingredients",
             "suppliers",
             "menu",
@@ -294,8 +314,8 @@ def seed(path: Path | str, business_date: str) -> dict:
             recipe_rows,
         )
         conn.executemany(
-            "INSERT INTO transactions (id, date, time, menu_id, product, qty, amount, payment_method, channel, note) "
-            "VALUES (:id, :date, :time, :menu_id, :product, :qty, :amount, :payment_method, :channel, :note)",
+            "INSERT INTO transactions (id, date, time, menu_id, product, qty, amount, payment_method, channel, note, cash_received, change_amount) "
+            "VALUES (:id, :date, :time, :menu_id, :product, :qty, :amount, :payment_method, :channel, :note, :cash_received, :change_amount)",
             tx_rows,
         )
         conn.executemany(
@@ -305,6 +325,7 @@ def seed(path: Path | str, business_date: str) -> dict:
         )
         db.set_meta(conn, "business_date", business_date)
         db.set_meta(conn, "seeded_at", now)
+        db.set_meta(conn, "dataset_id", secrets.token_hex(6))
 
     return {
         "business_date": business_date,
@@ -316,52 +337,37 @@ def seed(path: Path | str, business_date: str) -> dict:
 
 
 def ensure_seeded(settings: Settings) -> str:
-    """Isi data awal bila kosong, lalu samakan tanggal bisnisnya dengan hari ini."""
+    """Isi data awal bila kosong, lalu samakan tanggal bisnisnya.
+
+    Data simulasi hanya dibuat ulang saat mode demo berganti tanggal (atau AUTO_RESEED_DAILY aktif).
+    Pada mode biasa, pergantian hari tidak pernah menghapus transaksi, PO, maupun riwayat agen.
+    """
     db.init_schema(settings.database_path)
-    target = effective_business_date(settings)
+    target_date = effective_business_date(settings)
     with db.session(settings.database_path) as conn:
         current = db.get_meta(conn, "business_date", "")
         tx_count = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
-    reseed = (settings.date_locked or settings.auto_reseed_daily) and current != target
-    if tx_count == 0 or reseed or current > target:
-        seed(settings.database_path, target)
-        return target
+    reseed_on_change = settings.demo_mode or settings.auto_reseed_daily
+    if tx_count == 0 or (reseed_on_change and current != target_date) or (not settings.demo_mode and current > target_date):
+        seed(settings.database_path, target_date)
+        return target_date
     return current_business_date(settings)
 
 
 def current_business_date(settings: Settings) -> str:
-    """Tanggal bisnis aktif. Maju sendiri saat hari berganti tanpa menghapus data lama."""
+    """Tanggal bisnis aktif. Pada mode biasa maju sendiri saat hari berganti tanpa menghapus data."""
     target = effective_business_date(settings)
     with db.session(settings.database_path) as conn:
         current = db.get_meta(conn, "business_date", "")
-        if settings.date_locked or not current or current >= target:
+        if settings.demo_mode or (current and current >= target):
             return current or target
-        first, last = date.fromisoformat(current), date.fromisoformat(target)
-        for offset in range(1, min((last - first).days, 60) + 1):
-            _append_day(conn, last - timedelta(days=min((last - first).days, 60) - offset))
+        conn.execute(
+            "INSERT OR IGNORE INTO stock_counts (date, ingredient_id, opening, closing, updated_at) "
+            "SELECT ?, id, stock, stock, ? FROM ingredients",
+            (target, db.now_iso()),
+        )
         db.set_meta(conn, "business_date", target)
     return target
-
-
-def _append_day(conn: sqlite3.Connection, d: date) -> None:
-    """Tambahkan transaksi dan hitung stok simulasi untuk satu hari baru."""
-    d_iso = d.isoformat()
-    rows = _simulate_day(d, 59, random.Random(d.toordinal()), allow_missing=True)
-    usage: dict[str, float] = {}
-    for idx, r in enumerate(rows, start=1):
-        conn.execute(
-            "INSERT OR IGNORE INTO transactions (id, date, time, menu_id, product, qty, amount, payment_method, channel, note) "
-            "VALUES (:id, :date, :time, :menu_id, :product, :qty, :amount, :payment_method, :channel, :note)",
-            {**r, "id": f"TRX-{d:%Y%m%d}-{idx:03d}"},
-        )
-        for ing_id, per_portion in RECIPES.get(r["menu_id"], {}).items():
-            usage[ing_id] = usage.get(ing_id, 0.0) + r["qty"] * per_portion
-    for ing in conn.execute("SELECT id, unit, stock FROM ingredients").fetchall():
-        opening = _round_qty(ing["stock"] + usage.get(ing["id"], 0.0), ing["unit"])
-        conn.execute(
-            "INSERT OR IGNORE INTO stock_counts (date, ingredient_id, opening, closing, updated_at) VALUES (?, ?, ?, ?, ?)",
-            (d_iso, ing["id"], opening, ing["stock"], db.now_iso()),
-        )
 
 
 def main(argv: list[str] | None = None) -> int:

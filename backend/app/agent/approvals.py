@@ -9,6 +9,7 @@ import httpx
 
 from .. import db
 from ..config import Settings
+from ..domain import inventory
 from ..formatting import BULAN, rp
 from . import webhook
 
@@ -483,4 +484,62 @@ async def resend_po(settings: Settings, http: httpx.AsyncClient, po_id: str) -> 
             "created_at": updated["created_at"],
         },
         "webhook_event": wh,
+    }
+
+
+def receive_po(settings: Settings, po_id: str) -> dict:
+    """Catat barang PO sudah diterima: stok bahan bertambah tepat satu kali."""
+    now = db.now_iso()
+    with db.session(settings.database_path) as conn:
+        row = conn.execute("SELECT * FROM purchase_orders WHERE id = ?", (po_id,)).fetchone()
+        if not row:
+            raise ApprovalError(404, f"Purchase Order {po_id} tidak ditemukan.")
+        cur = conn.execute(
+            "UPDATE purchase_orders SET status = 'received' WHERE id = ? AND status = 'approved'", (po_id,)
+        )
+        if cur.rowcount != 1:
+            raise ApprovalError(409, f"Barang {po_id} sudah pernah dicatat diterima.")
+        items = db.from_json(row["items_json"], [])
+        business_date = db.get_meta(conn, "business_date", row["business_date"])
+        before_caps = {m["menu_id"]: m for m in inventory.compute_menu_capacities(conn)}
+        restocked_ids = {str(it["ingredient_id"]) for it in items}
+        for item in items:
+            qty = float(item["qty"])
+            conn.execute(
+                "UPDATE ingredients SET stock = ROUND(stock + ?, 2) WHERE id = ?", (qty, item["ingredient_id"])
+            )
+            # Stok awal dan akhir naik bersamaan supaya barang masuk tidak terbaca sebagai selisih pemakaian
+            conn.execute(
+                "UPDATE stock_counts SET opening = ROUND(opening + ?, 2), closing = ROUND(closing + ?, 2), "
+                "updated_at = ? WHERE date = ? AND ingredient_id = ?",
+                (qty, qty, now, business_date, item["ingredient_id"]),
+            )
+        after_caps = inventory.compute_menu_capacities(conn)
+        affected_menus: list[dict] = []
+        for m in after_caps:
+            before_p = int(before_caps.get(m["menu_id"], {}).get("max_portions", 0))
+            after_p = int(m["max_portions"])
+            uses_restocked = any(r["ingredient_id"] in restocked_ids for r in m["recipe"])
+            if after_p > before_p or uses_restocked:
+                affected_menus.append({
+                    "menu_id": m["menu_id"],
+                    "nama": m["nama"],
+                    "before_portions": before_p,
+                    "after_portions": after_p,
+                    "added_portions": max(0, after_p - before_p),
+                })
+        if row["run_id"]:
+            _append_step(
+                conn,
+                row["run_id"],
+                kind="decision",
+                title=f"Barang diterima: {po_id} ({row['supplier_name']})",
+                detail=f"{len(items)} bahan ditambahkan ke stok.",
+            )
+    return {
+        "id": po_id,
+        "status": "received",
+        "items": items,
+        "menu_capacities": after_caps,
+        "affected_menus": affected_menus,
     }

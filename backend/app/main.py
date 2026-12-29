@@ -1,15 +1,14 @@
-"""Aplikasi FastAPI utama SiapStok: API agen, pengaturan/verifikasi Groq, HITL, mock supplier, dan SPA."""
+"""Aplikasi FastAPI utama SiapStok: API agen, pengaturan Groq, HITL, dan mock supplier."""
 from __future__ import annotations
 
-import sqlite3
+import math
+import secrets
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from . import db, seed
 from .agent import approvals as apv_svc
@@ -18,16 +17,20 @@ from .agent import webhook as webhook_svc
 from .agent.approvals import ApprovalError
 from .agent.runner import AgentRunner, RunnerError
 from .config import Settings, get_settings
-from .domain import anomalies, inventory, reconciliation, restock, sales
 from .domain import closing as closing_svc
+from .domain import anomalies, inventory, reconciliation, restock, sales
 from .formatting import rp
 from .llm import verifier as llm_verifier
 from .llm.client import LLMClient
 from .llm.model_manager import ModelManager
 from .schemas import (
     ApproveBody,
+    IngredientDeductBody,
+    IngredientRestockBody,
     LLMConfigRequest,
     LLMVerifyRequest,
+    MenuCreateBody,
+    ProductProductionBody,
     RejectBody,
     RunCreate,
     StockCountUpdate,
@@ -40,7 +43,6 @@ def create_app(
 ) -> FastAPI:
     init_cfg = settings or get_settings()
 
-    # Inisialisasi skema & seed langsung saat create_app agar kompatibel dengan ASGITransport pada test
     db.init_schema(init_cfg.database_path)
     db.fail_interrupted_runs(init_cfg.database_path)
     seed.ensure_seeded(init_cfg)
@@ -71,10 +73,19 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(init_cfg.cors_origins),
-        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def require_internal_token(request: Request, call_next):
+        """Hanya gateway Node yang boleh memanggil API ini bila INTERNAL_API_TOKEN dipasang."""
+        token = init_cfg.internal_api_token
+        open_paths = {"/api/health", "/api/mock-supplier/webhook"}
+        if token and request.url.path not in open_paths:
+            if not secrets.compare_digest(request.headers.get("X-Internal-Token", ""), token):
+                return JSONResponse({"detail": "Akses ditolak."}, status_code=401)
+        return await call_next(request)
 
     def _cfg() -> Settings:
         return app.state.settings
@@ -82,28 +93,27 @@ def create_app(
     def _bdate() -> str:
         return seed.current_business_date(_cfg())
 
+    def _require_llm_config_open() -> None:
+        if _cfg().llm_config_locked:
+            raise HTTPException(status_code=403, detail="Kunci API dikelola oleh pengelola server dan tidak dapat diubah dari aplikasi.")
+
     # ---------- Health & Status ----------
     @app.get("/api/health")
     async def api_health():
-        """Pengecekan kesehatan: basis data terbaca, data awal terisi, dan mode agen."""
         c = _cfg()
-        try:
-            with db.session(c.database_path) as conn:
-                integrity = conn.execute("PRAGMA quick_check").fetchone()[0]
-                rows = {
-                    name: conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
-                    for name in ("menu", "ingredients", "suppliers", "transactions")
-                }
-        except sqlite3.Error as e:
-            raise HTTPException(status_code=503, detail=f"Basis data tidak dapat dibaca: {e}")
-        healthy = integrity == "ok" and all(rows.values())
         return {
-            "status": "ok" if healthy else "perlu_dicek",
+            "status": "ok",
             "business_name": c.business_name,
             "business_date": _bdate(),
-            "database": {"integrity": integrity, "rows": rows},
-            "agent_mode": "llm" if c.llm_enabled else "rules",
         }
+
+    @app.get("/api/clock")
+    async def api_clock():
+        """Tanggal bisnis dan penanda dataset; dipakai gateway supaya semua halaman memakai tanggal yang sama."""
+        bdate = _bdate()
+        with db.session(_cfg().database_path) as conn:
+            dataset_id = db.get_meta(conn, "dataset_id", "")
+        return {"business_date": bdate, "demo": _cfg().demo_mode, "dataset_id": dataset_id}
 
     @app.get("/api/status")
     async def api_status():
@@ -114,7 +124,8 @@ def create_app(
                 "SELECT COUNT(*) FROM approvals WHERE status = 'pending'"
             ).fetchone()[0]
             closed = conn.execute(
-                "SELECT closed_at FROM daily_closings WHERE substr(business_date, 1, 7) = ?", (closing_svc.active_status_month(bdate),)
+                "SELECT closed_at FROM daily_closings WHERE substr(business_date, 1, 7) = ? ORDER BY closed_at DESC LIMIT 1",
+                (closing_svc.active_status_month(bdate),),
             ).fetchone()
         return {
             "business_name": c.business_name,
@@ -124,6 +135,7 @@ def create_app(
             "mode": "llm" if c.llm_enabled else "rules",
             "key_masked": llm_verifier.mask_api_key(c.groq_api_key),
             "key_source": app.state.llm_key_source,
+            "llm_config_locked": c.llm_config_locked,
             "model_pin": c.model_pin,
             "model_preference": list(c.model_preference),
             "last_verification": app.state.llm_last_verification,
@@ -155,6 +167,8 @@ def create_app(
         c = _cfg()
         b = body or LLMVerifyRequest()
         using_current = b.api_key is None or not b.api_key.strip()
+        if not using_current:
+            _require_llm_config_open()
         key_to_test = c.groq_api_key if using_current else b.api_key.strip()
         pin_to_test = c.model_pin if b.model_pin is None else b.model_pin.strip()
 
@@ -170,6 +184,7 @@ def create_app(
 
     @app.post("/api/llm/config")
     async def api_llm_save_config(body: LLMConfigRequest):
+        _require_llm_config_open()
         if runner.has_active_run():
             raise HTTPException(
                 status_code=409,
@@ -221,6 +236,7 @@ def create_app(
 
     @app.delete("/api/llm/config")
     async def api_llm_clear_config(clear_env: bool = Query(default=True)):
+        _require_llm_config_open()
         if runner.has_active_run():
             raise HTTPException(
                 status_code=409,
@@ -275,7 +291,7 @@ def create_app(
             po_count = conn.execute("SELECT COUNT(*) FROM purchase_orders").fetchone()[0]
             inbox_count = conn.execute("SELECT COUNT(*) FROM supplier_inbox").fetchone()[0]
             closing = conn.execute(
-                "SELECT business_date, closed_at, note FROM daily_closings WHERE substr(business_date, 1, 7) = ?",
+                "SELECT business_date, closed_at, note FROM daily_closings WHERE substr(business_date, 1, 7) = ? ORDER BY closed_at DESC LIMIT 1",
                 (closing_svc.active_status_month(bdate),),
             ).fetchone()
             latest_run = conn.execute(
@@ -308,6 +324,16 @@ def create_app(
             "daily_closing": dict(closing) if closing else None,
             "latest_run": dict(latest_run) if latest_run else None,
         }
+
+    @app.get("/api/forecast")
+    def api_forecast(days: int = Query(default=30, ge=1, le=30)):
+        """Prediksi Random Forest untuk halaman Ringkasan (sampai 30 hari)."""
+        bdate = _bdate()
+        with db.session(_cfg().database_path) as conn:
+            result = restock.forecast_demand(conn, bdate, days=days, max_days=30)
+        if "error" in result:
+            raise HTTPException(status_code=422, detail=result["error"])
+        return result
 
     # ---------- Agent Runs ----------
     @app.post("/api/runs")
@@ -403,11 +429,199 @@ def create_app(
                     "payment_method": r["payment_method"],
                     "channel": r["channel"],
                     "note": r["note"],
+                    "cash_received": int(r["cash_received"]) if r["cash_received"] is not None else None,
+                    "change_amount": int(r["change_amount"]) if r["change_amount"] is not None else None,
                     "anomalies": anom_by_tx.get(r["id"], []),
                 }
                 for r in rows
             ],
         }
+
+    @app.get("/api/transactions/export")
+    def api_export_orders():
+        """Riwayat penjualan dalam bentuk pesanan kasir, untuk mengisi gateway saat data awal dibuat."""
+        with db.session(_cfg().database_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT t.*, m.price AS normal_price FROM transactions t
+                JOIN menu m ON m.id = t.menu_id ORDER BY t.date, t.time, t.id
+                """
+            ).fetchall()
+        labels = {"tunai": "Tunai", "transfer": "Transfer Bank"}
+        orders: dict[str, dict] = {}
+        raw_cash_by_order: dict[str, int | None] = {}
+        for r in rows:
+            oid = r["order_id"] or r["id"]
+            order = orders.setdefault(
+                oid,
+                {
+                    "id": oid,
+                    "date": r["date"],
+                    "time": r["time"],
+                    "items": [],
+                    "total": 0,
+                    "paymentMethod": labels.get(r["payment_method"], "QRIS"),
+                },
+            )
+            order["items"].append({"name": r["product"], "qty": int(r["qty"]), "price": int(r["normal_price"])})
+            if oid not in raw_cash_by_order or raw_cash_by_order[oid] is None:
+                raw_cash_by_order[oid] = int(r["cash_received"]) if r["cash_received"] is not None else None
+            if r["amount"] is None:
+                order["amountMissing"] = True
+            else:
+                order["total"] += int(r["amount"])
+        for oid, order in orders.items():
+            if order["paymentMethod"] == "Tunai":
+                total = int(order["total"])
+                raw_cash = raw_cash_by_order.get(oid)
+                cash_received = raw_cash if raw_cash is not None else total
+                cash_received = max(total, cash_received)
+                order["cashReceived"] = cash_received
+                order["change"] = max(0, cash_received - total)
+            else:
+                order["cashReceived"] = 0
+                order["change"] = 0
+        return {"orders": list(orders.values())}
+
+    @app.post("/api/transactions")
+    async def api_ingest_pos_transaction(request: Request):
+        """Terima transaksi real-time dari Web Kasir (port 3001) ke SQLite SiapStok."""
+        body = await request.json()
+        tx_id = str(body.get("id") or "").strip()
+        tx_date = str(body.get("date") or _bdate()).strip()
+        tx_time = str(body.get("time") or "00:00").strip().replace(".", ":")
+        items = body.get("items") or []
+        if not tx_id or not isinstance(items, list) or not items:
+            raise HTTPException(status_code=400, detail="Data transaksi tidak valid.")
+
+        pay_raw = str(body.get("paymentMethod") or "tunai").strip().lower()
+        if pay_raw == "tunai":
+            payment_method = "tunai"
+        elif "transfer" in pay_raw:
+            payment_method = "transfer"
+        else:
+            payment_method = "qris"
+
+        employee_name = str(body.get("employee") or "Kasir").strip()
+        promo_note = str(body.get("promoNote") or "").strip()
+        note = f"Kasir: {employee_name} · Promo: {promo_note}" if promo_note else f"Kasir: {employee_name}"
+        now = db.now_iso()
+
+        order_total = 0
+        for it in items:
+            if not str(it.get("name") or "").strip():
+                continue
+            item_qty = max(1, int(it.get("qty") or 1))
+            item_price = int(round(float(it.get("price") or 0)))
+            if it.get("amount") is not None:
+                order_total += max(0, int(round(float(it["amount"]))))
+            else:
+                order_total += item_qty * item_price
+
+        if payment_method == "tunai":
+            raw_cash = body.get("cashReceived")
+            try:
+                parsed_cash = int(round(float(raw_cash))) if raw_cash is not None else order_total
+            except (TypeError, ValueError):
+                parsed_cash = order_total
+            order_cash_received: int | None = max(order_total, parsed_cash)
+            order_change_amount: int | None = max(0, order_cash_received - order_total)
+        else:
+            order_cash_received = None
+            order_change_amount = None
+
+        deduct_ingredients = bool(body.get("deductIngredients", True))
+        deduct_flag = 1 if deduct_ingredients else 0
+
+        with db.session(_cfg().database_path) as conn:
+            menus = conn.execute("SELECT id, name, price FROM menu").fetchall()
+            menu_by_name = {str(m["name"]).strip().lower(): m for m in menus}
+
+            inserted = 0
+            for idx, it in enumerate(items, start=1):
+                prod_name = str(it.get("name") or "").strip()
+                qty = max(1, int(it.get("qty") or 1))
+                price = int(round(float(it.get("price") or 0)))
+                if not prod_name:
+                    continue
+
+                m_row = menu_by_name.get(prod_name.lower())
+                if m_row:
+                    menu_id = m_row["id"]
+                    canonical_name = m_row["name"]
+                else:
+                    slug = "".join(ch for ch in prod_name.upper() if ch.isalnum())[:12] or "ITEM"
+                    menu_id = f"MPOS-{slug}"
+                    canonical_name = prod_name
+                    conn.execute(
+                        "INSERT OR IGNORE INTO menu (id, name, price, category, active) VALUES (?, ?, ?, 'pos', 1)",
+                        (menu_id, canonical_name, price),
+                    )
+
+                row_id = tx_id if len(items) == 1 else f"{tx_id}-{idx}"
+                already_exists = conn.execute(
+                    "SELECT 1 FROM transactions WHERE id = ?", (row_id,)
+                ).fetchone()
+                if it.get("amount") is not None:
+                    amount = max(0, int(round(float(it["amount"]))))
+                else:
+                    amount = qty * price
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO transactions
+                        (id, date, time, menu_id, product, qty, amount, payment_method, channel, note, order_id, cash_received, change_amount, ingredients_deducted)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'kios', ?, ?, ?, ?, ?)
+                    """,
+                    (row_id, tx_date, tx_time, menu_id, canonical_name, qty, amount, payment_method, note, tx_id, order_cash_received, order_change_amount, deduct_flag),
+                )
+                inserted += 1
+
+                if not already_exists and deduct_ingredients:
+                    rec_rows = conn.execute(
+                        "SELECT ingredient_id, qty_per_portion FROM recipes WHERE menu_id = ?",
+                        (menu_id,),
+                    ).fetchall()
+                    for rec in rec_rows:
+                        used = qty * float(rec["qty_per_portion"])
+                        conn.execute(
+                            "UPDATE ingredients SET stock = MAX(0, ROUND(stock - ?, 2)) WHERE id = ?",
+                            (used, rec["ingredient_id"]),
+                        )
+                        conn.execute(
+                            "UPDATE stock_counts SET closing = MAX(0, ROUND(closing - ?, 2)), updated_at = ? "
+                            "WHERE date = ? AND ingredient_id = ?",
+                            (used, now, tx_date, rec["ingredient_id"]),
+                        )
+
+        return {"status": "synced", "id": tx_id, "items_synced": inserted}
+
+    @app.delete("/api/transactions/{tx_id}")
+    async def api_delete_pos_transaction(tx_id: str):
+        """Hapus pesanan yang penghapusannya disetujui Pemilik dan kembalikan bahan yang terpotong hari itu."""
+        bdate = _bdate()
+        now = db.now_iso()
+        with db.session(_cfg().database_path) as conn:
+            rows = conn.execute(
+                "SELECT id, date, menu_id, qty, COALESCE(ingredients_deducted, 1) AS ingredients_deducted FROM transactions WHERE order_id = ? OR (order_id IS NULL AND id = ?)",
+                (tx_id, tx_id),
+            ).fetchall()
+            for r in rows:
+                if r["date"] == bdate and int(r["ingredients_deducted"]) == 1:
+                    for rec in conn.execute(
+                        "SELECT ingredient_id, qty_per_portion FROM recipes WHERE menu_id = ?", (r["menu_id"],)
+                    ).fetchall():
+                        used = int(r["qty"]) * float(rec["qty_per_portion"])
+                        conn.execute(
+                            "UPDATE ingredients SET stock = ROUND(stock + ?, 2) WHERE id = ?",
+                            (used, rec["ingredient_id"]),
+                        )
+                        conn.execute(
+                            "UPDATE stock_counts SET closing = ROUND(closing + ?, 2), updated_at = ? "
+                            "WHERE date = ? AND ingredient_id = ?",
+                            (used, now, bdate, rec["ingredient_id"]),
+                        )
+                conn.execute("DELETE FROM transactions WHERE id = ?", (r["id"],))
+        return {"status": "deleted", "id": tx_id, "deleted_rows": len(rows)}
 
     @app.get("/api/inventory")
     async def api_inventory():
@@ -415,6 +629,7 @@ def create_app(
         with db.session(_cfg().database_path) as conn:
             inv = inventory.check_inventory(conn)
             recon = reconciliation.reconcile_stock(conn, bdate)
+            caps = inventory.compute_menu_capacities(conn)
             suppliers = [
                 dict(r)
                 for r in conn.execute("SELECT * FROM suppliers ORDER BY id").fetchall()
@@ -423,7 +638,434 @@ def create_app(
             "business_date": bdate,
             "inventory": inv,
             "reconciliation": recon,
+            "menu_capacities": caps,
             "suppliers": suppliers,
+        }
+
+    @app.post("/api/ingredients/{ingredient_id}/restock")
+    async def api_restock_ingredient(ingredient_id: str, body: IngredientRestockBody):
+        now = db.now_iso()
+        bdate = _bdate()
+        with db.session(_cfg().database_path) as conn:
+            ing = conn.execute(
+                "SELECT id, name, unit, stock FROM ingredients WHERE id = ?", (ingredient_id,)
+            ).fetchone()
+            if not ing:
+                raise HTTPException(status_code=404, detail=f"Bahan {ingredient_id} tidak ditemukan.")
+            before_caps = {m["menu_id"]: m for m in inventory.compute_menu_capacities(conn)}
+            add_qty = round(float(body.add_qty), 2)
+            conn.execute(
+                "UPDATE ingredients SET stock = ROUND(stock + ?, 2) WHERE id = ?",
+                (add_qty, ingredient_id),
+            )
+            existing = conn.execute(
+                "SELECT opening, closing FROM stock_counts WHERE date = ? AND ingredient_id = ?",
+                (bdate, ingredient_id),
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    "UPDATE stock_counts SET opening = ROUND(opening + ?, 2), closing = ROUND(closing + ?, 2), "
+                    "updated_at = ? WHERE date = ? AND ingredient_id = ?",
+                    (add_qty, add_qty, now, bdate, ingredient_id),
+                )
+            else:
+                new_stock = round(float(ing["stock"]) + add_qty, 2)
+                conn.execute(
+                    "INSERT INTO stock_counts (date, ingredient_id, opening, closing, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (bdate, ingredient_id, new_stock, new_stock, now),
+                )
+            updated_ing = conn.execute(
+                "SELECT id, name, unit, stock, min_stock, pack_size, unit_price, supplier_id "
+                "FROM ingredients WHERE id = ?",
+                (ingredient_id,),
+            ).fetchone()
+            after_caps = inventory.compute_menu_capacities(conn)
+            affected_menus: list[dict] = []
+            for m in after_caps:
+                before_p = int(before_caps.get(m["menu_id"], {}).get("max_portions", 0))
+                after_p = int(m["max_portions"])
+                uses_ing = any(r["ingredient_id"] == ingredient_id for r in m["recipe"])
+                if after_p > before_p or uses_ing:
+                    affected_menus.append({
+                        "menu_id": m["menu_id"],
+                        "nama": m["nama"],
+                        "before_portions": before_p,
+                        "after_portions": after_p,
+                        "added_portions": max(0, after_p - before_p),
+                    })
+            inv = inventory.check_inventory(conn)
+        return {
+            "ingredient": {
+                "ingredient_id": updated_ing["id"],
+                "nama": updated_ing["name"],
+                "satuan": updated_ing["unit"],
+                "stok_saat_ini": round(float(updated_ing["stock"]), 2),
+                "stok_minimum": round(float(updated_ing["min_stock"]), 2),
+                "ukuran_kemasan": float(updated_ing["pack_size"]),
+            },
+            "added_qty": add_qty,
+            "inventory": inv,
+            "menu_capacities": after_caps,
+            "affected_menus": affected_menus,
+        }
+
+    @app.post("/api/production")
+    async def api_record_production(body: ProductProductionBody):
+        """Catat pembuatan stok produk baru (validasi kecukupan & kurangi bahan baku sesuai resep)."""
+        now = db.now_iso()
+        bdate = _bdate()
+        prod_name = body.product_name.strip()
+        with db.session(_cfg().database_path) as conn:
+            m_row = conn.execute(
+                "SELECT id, name FROM menu WHERE LOWER(name) = LOWER(?) LIMIT 1",
+                (prod_name,),
+            ).fetchone()
+            if not m_row:
+                return {
+                    "has_recipe": False,
+                    "produced_qty": body.qty,
+                    "ingredients_used": [],
+                    "inventory": inventory.check_inventory(conn),
+                    "menu_capacities": inventory.compute_menu_capacities(conn),
+                }
+            rec_rows = conn.execute(
+                """
+                SELECT r.ingredient_id, r.qty_per_portion, i.name, i.unit, i.stock
+                FROM recipes r
+                JOIN ingredients i ON i.id = r.ingredient_id
+                WHERE r.menu_id = ?
+                ORDER BY r.ingredient_id
+                """,
+                (m_row["id"],),
+            ).fetchall()
+            if not rec_rows:
+                return {
+                    "has_recipe": False,
+                    "menu_id": m_row["id"],
+                    "nama": m_row["name"],
+                    "produced_qty": body.qty,
+                    "ingredients_used": [],
+                    "inventory": inventory.check_inventory(conn),
+                    "menu_capacities": inventory.compute_menu_capacities(conn),
+                }
+
+            ingredients_used: list[dict] = []
+            shortages: list[str] = []
+            max_possible: int | None = None
+            for r in rec_rows:
+                per = float(r["qty_per_portion"])
+                avail = max(0.0, float(r["stock"]))
+                if per <= 0:
+                    continue
+                needed = round(body.qty * per, 4)
+                possible = max(0, math.floor((avail + 1e-9) / per))
+                if max_possible is None or possible < max_possible:
+                    max_possible = possible
+                if avail + 1e-9 < needed:
+                    kurang = round(needed - avail, 2)
+                    shortages.append(f"{r['name']} (kurang {kurang} {r['unit']})")
+            if shortages:
+                max_txt = max_possible if max_possible is not None else 0
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"Bahan baku tidak cukup untuk menambah +{body.qty} {m_row['name']}. "
+                        f"Maksimal tambah saat ini: +{max_txt}. Kekurangan: {', '.join(shortages[:3])}."
+                    ),
+                )
+            for r in rec_rows:
+                used = round(body.qty * float(r["qty_per_portion"]), 4)
+                conn.execute(
+                    "UPDATE ingredients SET stock = MAX(0, ROUND(stock - ?, 2)) WHERE id = ?",
+                    (used, r["ingredient_id"]),
+                )
+                existing_sc = conn.execute(
+                    "SELECT opening, closing FROM stock_counts WHERE date = ? AND ingredient_id = ?",
+                    (bdate, r["ingredient_id"]),
+                ).fetchone()
+                if existing_sc:
+                    conn.execute(
+                        "UPDATE stock_counts SET closing = MAX(0, ROUND(closing - ?, 2)), updated_at = ? "
+                        "WHERE date = ? AND ingredient_id = ?",
+                        (used, now, bdate, r["ingredient_id"]),
+                    )
+                else:
+                    avail = float(r["stock"])
+                    new_closing = max(0.0, round(avail - used, 2))
+                    conn.execute(
+                        "INSERT INTO stock_counts (date, ingredient_id, opening, closing, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        (bdate, r["ingredient_id"], avail, new_closing, now),
+                    )
+                ingredients_used.append({
+                    "ingredient_id": r["ingredient_id"],
+                    "nama": r["name"],
+                    "qty": round(used, 2),
+                    "satuan": r["unit"],
+                })
+
+            conn.execute(
+                """
+                INSERT INTO production_logs (date, menu_id, product, qty, ingredients_used_json, note, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (bdate, m_row["id"], m_row["name"], body.qty, db.to_json(ingredients_used), body.note, now),
+            )
+            inv = inventory.check_inventory(conn)
+            caps = inventory.compute_menu_capacities(conn)
+        return {
+            "has_recipe": True,
+            "menu_id": m_row["id"],
+            "nama": m_row["name"],
+            "produced_qty": body.qty,
+            "ingredients_used": ingredients_used,
+            "inventory": inv,
+            "menu_capacities": caps,
+        }
+
+    @app.post("/api/ingredients/{ingredient_id}/deduct")
+    async def api_deduct_ingredient(ingredient_id: str, body: IngredientDeductBody):
+        """Catat pengurangan bahan baku karena rusak, basi, atau kecelakaan kerja."""
+        now = db.now_iso()
+        bdate = _bdate()
+        qty = round(float(body.qty), 2)
+        reason = body.reason.strip() or "Bahan rusak / kecelakaan kerja"
+        with db.session(_cfg().database_path) as conn:
+            ing = conn.execute(
+                "SELECT id, name, unit, stock FROM ingredients WHERE id = ?",
+                (ingredient_id,),
+            ).fetchone()
+            if not ing:
+                raise HTTPException(status_code=404, detail=f"Bahan {ingredient_id} tidak ditemukan.")
+            current_stock = max(0.0, float(ing["stock"]))
+            if qty > current_stock + 1e-9:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Jumlah pengurangan ({qty} {ing['unit']}) melebihi sisa stok {ing['name']} ({round(current_stock, 2)} {ing['unit']}).",
+                )
+            conn.execute(
+                "UPDATE ingredients SET stock = MAX(0, ROUND(stock - ?, 2)) WHERE id = ?",
+                (qty, ingredient_id),
+            )
+            existing_sc = conn.execute(
+                "SELECT opening, closing FROM stock_counts WHERE date = ? AND ingredient_id = ?",
+                (bdate, ingredient_id),
+            ).fetchone()
+            if existing_sc:
+                conn.execute(
+                    "UPDATE stock_counts SET closing = MAX(0, ROUND(closing - ?, 2)), updated_at = ? "
+                    "WHERE date = ? AND ingredient_id = ?",
+                    (qty, now, bdate, ingredient_id),
+                )
+            else:
+                new_closing = max(0.0, round(current_stock - qty, 2))
+                conn.execute(
+                    "INSERT INTO stock_counts (date, ingredient_id, opening, closing, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (bdate, ingredient_id, current_stock, new_closing, now),
+                )
+            conn.execute(
+                """
+                INSERT INTO ingredient_losses (date, ingredient_id, qty, reason, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (bdate, ingredient_id, qty, reason, now),
+            )
+            updated_ing = conn.execute(
+                "SELECT id, name, unit, stock, min_stock, pack_size, unit_price, supplier_id "
+                "FROM ingredients WHERE id = ?",
+                (ingredient_id,),
+            ).fetchone()
+            inv = inventory.check_inventory(conn)
+            caps = inventory.compute_menu_capacities(conn)
+        return {
+            "ingredient": {
+                "ingredient_id": updated_ing["id"],
+                "nama": updated_ing["name"],
+                "satuan": updated_ing["unit"],
+                "stok_saat_ini": round(float(updated_ing["stock"]), 2),
+                "stok_minimum": round(float(updated_ing["min_stock"]), 2),
+                "ukuran_kemasan": float(updated_ing["pack_size"]),
+            },
+            "deducted_qty": qty,
+            "reason": reason,
+            "inventory": inv,
+            "menu_capacities": caps,
+        }
+
+    @app.post("/api/menus")
+    async def api_create_menu(body: MenuCreateBody):
+        """Buat menu baru beserta resepnya; otomatis membuat bahan baku baru bila belum ada di DB."""
+        now = db.now_iso()
+        bdate = _bdate()
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="Nama produk wajib diisi.")
+        with db.session(_cfg().database_path) as conn:
+            dup = conn.execute(
+                "SELECT id, name FROM menu WHERE LOWER(name) = LOWER(?)", (name,)
+            ).fetchone()
+            if dup:
+                raise HTTPException(status_code=409, detail=f"Produk '{dup['name']}' sudah terdaftar di daftar menu.")
+
+            def _next_id(table: str, prefix: str) -> str:
+                nums = []
+                for r in conn.execute(f"SELECT id FROM {table}").fetchall():
+                    raw = str(r["id"])
+                    if raw.startswith(prefix) and raw[len(prefix):].isdigit():
+                        nums.append(int(raw[len(prefix):]))
+                return f"{prefix}{(max(nums) if nums else 0) + 1:02d}"
+
+            sup_rows = conn.execute("SELECT id FROM suppliers ORDER BY id").fetchall()
+            valid_suppliers = {r["id"] for r in sup_rows}
+            default_supplier = sup_rows[0]["id"] if sup_rows else "S01"
+
+            created_ingredients: list[dict] = []
+            recipe_qty_by_ing: dict[str, float] = {}
+            ing_info: dict[str, dict] = {}
+
+            for r_row in conn.execute("SELECT id, name, unit, stock FROM ingredients").fetchall():
+                ing_info[r_row["id"]] = {
+                    "id": r_row["id"],
+                    "name": r_row["name"],
+                    "unit": r_row["unit"],
+                    "stock": float(r_row["stock"]),
+                }
+
+            for item in body.recipe:
+                matched_id: str | None = None
+                req_id = (item.ingredient_id or "").strip()
+                req_name = (item.name or "").strip()
+                if req_id and req_id in ing_info:
+                    matched_id = req_id
+                elif req_name:
+                    for iid, info in ing_info.items():
+                        if info["name"].strip().lower() == req_name.lower():
+                            matched_id = iid
+                            break
+
+                if matched_id is None:
+                    if not req_name:
+                        raise HTTPException(status_code=400, detail="Nama bahan baku baru wajib diisi.")
+                    new_id = _next_id("ingredients", "I")
+                    sup_id = item.supplier_id if item.supplier_id in valid_suppliers else default_supplier
+                    init_stock = round(float(item.initial_stock), 2)
+                    min_stock = round(float(item.min_stock), 2)
+                    pack_size = round(float(item.pack_size), 2)
+                    unit = item.unit.strip() or "kg"
+                    unit_price = int(item.unit_price)
+                    conn.execute(
+                        """
+                        INSERT INTO ingredients (id, name, unit, stock, min_stock, pack_size, unit_price, supplier_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (new_id, req_name, unit, init_stock, min_stock, pack_size, unit_price, sup_id),
+                    )
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO stock_counts (date, ingredient_id, opening, closing, updated_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (bdate, new_id, init_stock, init_stock, now),
+                    )
+                    matched_id = new_id
+                    ing_info[new_id] = {
+                        "id": new_id,
+                        "name": req_name,
+                        "unit": unit,
+                        "stock": init_stock,
+                    }
+                    created_ingredients.append({
+                        "ingredient_id": new_id,
+                        "nama": req_name,
+                        "satuan": unit,
+                        "stok_awal": init_stock,
+                    })
+
+                recipe_qty_by_ing[matched_id] = round(
+                    recipe_qty_by_ing.get(matched_id, 0.0) + float(item.qty_per_portion), 4
+                )
+
+            if not recipe_qty_by_ing:
+                raise HTTPException(status_code=400, detail="Tambahkan minimal 1 bahan baku pada resep.")
+
+            if body.initial_stock > 0:
+                shortages: list[str] = []
+                max_possible: int | None = None
+                for iid, per in recipe_qty_by_ing.items():
+                    info = ing_info[iid]
+                    avail = max(0.0, info["stock"])
+                    needed = round(body.initial_stock * per, 4)
+                    possible = max(0, math.floor((avail + 1e-9) / per))
+                    if max_possible is None or possible < max_possible:
+                        max_possible = possible
+                    if avail + 1e-9 < needed:
+                        kurang = round(needed - avail, 2)
+                        shortages.append(f"{info['name']} (kurang {kurang} {info['unit']})")
+                if shortages:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"Bahan baku tidak cukup untuk stok awal {body.initial_stock} {name}. "
+                            f"Maksimal saat ini: {max_possible or 0}. Kekurangan: {', '.join(shortages[:3])}."
+                        ),
+                    )
+
+            menu_id = _next_id("menu", "M")
+            cat_slug = body.category.strip().lower().replace(" ", "_") or "makanan"
+            conn.execute(
+                "INSERT INTO menu (id, name, price, category, active) VALUES (?, ?, ?, ?, 1)",
+                (menu_id, name, int(body.price), cat_slug),
+            )
+            recipe_saved: list[dict] = []
+            for iid, per in recipe_qty_by_ing.items():
+                conn.execute(
+                    "INSERT INTO recipes (menu_id, ingredient_id, qty_per_portion) VALUES (?, ?, ?)",
+                    (menu_id, iid, per),
+                )
+                recipe_saved.append({
+                    "ingredient_id": iid,
+                    "nama": ing_info[iid]["name"],
+                    "takaran": per,
+                    "satuan": ing_info[iid]["unit"],
+                })
+
+            if body.initial_stock > 0:
+                ingredients_used: list[dict] = []
+                for iid, per in recipe_qty_by_ing.items():
+                    used = round(body.initial_stock * per, 4)
+                    conn.execute(
+                        "UPDATE ingredients SET stock = MAX(0, ROUND(stock - ?, 2)) WHERE id = ?",
+                        (used, iid),
+                    )
+                    conn.execute(
+                        "UPDATE stock_counts SET closing = MAX(0, ROUND(closing - ?, 2)), updated_at = ? "
+                        "WHERE date = ? AND ingredient_id = ?",
+                        (used, now, bdate, iid),
+                    )
+                    ingredients_used.append({
+                        "ingredient_id": iid,
+                        "nama": ing_info[iid]["name"],
+                        "qty": round(used, 2),
+                        "satuan": ing_info[iid]["unit"],
+                    })
+                conn.execute(
+                    """
+                    INSERT INTO production_logs (date, menu_id, product, qty, ingredients_used_json, note, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (bdate, menu_id, name, int(body.initial_stock), db.to_json(ingredients_used), "Stok awal produk baru", now),
+                )
+
+            inv = inventory.check_inventory(conn)
+            caps = inventory.compute_menu_capacities(conn)
+        return {
+            "menu": {"id": menu_id, "name": name, "price": int(body.price), "category": cat_slug},
+            "created_ingredients": created_ingredients,
+            "recipe": recipe_saved,
+            "inventory": inv,
+            "menu_capacities": caps,
         }
 
     @app.patch("/api/stock-counts/{target_date}/{ingredient_id}")
@@ -497,6 +1139,13 @@ def create_app(
     async def api_resend_po(po_id: str):
         try:
             return await apv_svc.resend_po(_cfg(), http_client, po_id)
+        except ApprovalError as e:
+            raise HTTPException(status_code=e.status_code, detail=e.message)
+
+    @app.post("/api/purchase-orders/{po_id}/receive")
+    async def api_receive_po(po_id: str):
+        try:
+            return apv_svc.receive_po(_cfg(), po_id)
         except ApprovalError as e:
             raise HTTPException(status_code=e.status_code, detail=e.message)
 
@@ -591,26 +1240,6 @@ def create_app(
         target = seed.effective_business_date(c)
         stats = seed.seed(c.database_path, target)
         return {"status": "reset_ok", **stats}
-
-    # ---------- Static Frontend SPA ----------
-    dist_dir = Path(init_cfg.frontend_dist)
-    index_file = dist_dir / "index.html"
-    if index_file.is_file():
-        assets_dir = dist_dir / "assets"
-        if assets_dir.is_dir():
-            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
-
-        resolved_dist = dist_dir.resolve()
-
-        @app.get("/{full_path:path}")
-        async def spa_fallback(full_path: str):
-            if full_path.startswith("api/") or full_path == "api":
-                raise HTTPException(status_code=404, detail="Endpoint API tidak ditemukan.")
-            if full_path:
-                candidate = (resolved_dist / full_path).resolve()
-                if str(candidate).startswith(str(resolved_dist)) and candidate.is_file():
-                    return FileResponse(str(candidate))
-            return FileResponse(str(index_file))
 
     return app
 

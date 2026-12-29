@@ -35,12 +35,37 @@ def reconcile_stock(conn: sqlite3.Connection, target_date: str) -> dict:
         SELECT r.ingredient_id, SUM(t.qty * r.qty_per_portion) AS expected_usage
         FROM transactions t
         JOIN recipes r ON r.menu_id = t.menu_id
-        WHERE t.date = ?
+        WHERE t.date = ? AND COALESCE(t.ingredients_deducted, 1) = 1
         GROUP BY r.ingredient_id
         """,
         (target_date,),
     ).fetchall()
     expected_map = {r["ingredient_id"]: float(r["expected_usage"] or 0.0) for r in usage_rows}
+    prod_rows = conn.execute(
+        """
+        SELECT r.ingredient_id, SUM(p.qty * r.qty_per_portion) AS prod_usage
+        FROM production_logs p
+        JOIN recipes r ON r.menu_id = p.menu_id
+        WHERE p.date = ?
+        GROUP BY r.ingredient_id
+        """,
+        (target_date,),
+    ).fetchall()
+    for r in prod_rows:
+        iid = r["ingredient_id"]
+        expected_map[iid] = expected_map.get(iid, 0.0) + float(r["prod_usage"] or 0.0)
+    loss_rows = conn.execute(
+        """
+        SELECT ingredient_id, SUM(qty) AS loss_qty
+        FROM ingredient_losses
+        WHERE date = ?
+        GROUP BY ingredient_id
+        """,
+        (target_date,),
+    ).fetchall()
+    for r in loss_rows:
+        iid = r["ingredient_id"]
+        expected_map[iid] = expected_map.get(iid, 0.0) + float(r["loss_qty"] or 0.0)
 
     items: list[dict] = []
     selisih_count = 0

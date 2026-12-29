@@ -31,7 +31,6 @@ async def test_groq_verify_save_switch_mode_and_clear(tmp_path):
         env_path=tmp_path / ".env",
         business_date="2026-06-15",
         auto_reseed_daily=False,
-        frontend_dist=tmp_path / "no_dist",
     )
 
     with respx.mock(assert_all_called=False) as mock:
@@ -137,7 +136,6 @@ async def test_guardrails_endpoint_and_false_execution_claim_blocked(tmp_path):
         env_path=tmp_path / ".env",
         business_date="2026-06-15",
         auto_reseed_daily=False,
-        frontend_dist=tmp_path / "no_dist",
     )
 
     with respx.mock(assert_all_called=False) as mock:

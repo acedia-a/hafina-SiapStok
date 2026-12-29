@@ -4,5 +4,5 @@ import employeeSource from "./templates/employee.html?raw";
 import "../app.css";
 
 createRoot(document.getElementById("root")).render(
-  <LegacyPage source={employeeSource} scripts={["data-sync.js", "auth.js", "app.js", "karyawan.js", "settings.js"]} />,
+  <LegacyPage source={employeeSource} scripts={["auth.js", "data-sync.js", "app.js", "karyawan.js", "settings.js"]} />,
 );

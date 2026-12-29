@@ -5,6 +5,7 @@ import math
 import sqlite3
 from datetime import date, timedelta
 
+from .. import db
 from ..forecasting import predict_days
 from ..formatting import rp
 from ..schemas import Transaction
@@ -63,8 +64,20 @@ def _menu_share_14d(conn: sqlite3.Connection, business_date: str) -> dict[str, d
     }
 
 
-def forecast_demand(conn: sqlite3.Connection, business_date: str, days: int = 1) -> dict:
-    days = max(1, min(int(days), 7))
+def on_order_quantities(conn: sqlite3.Connection) -> dict[str, float]:
+    """Jumlah bahan pada PO yang sudah disetujui tetapi barangnya belum diterima."""
+    totals: dict[str, float] = {}
+    for row in conn.execute("SELECT items_json FROM purchase_orders WHERE status = 'approved'"):
+        for item in db.from_json(row["items_json"], []):
+            iid = str(item["ingredient_id"])
+            totals[iid] = totals.get(iid, 0.0) + float(item["qty"])
+    return totals
+
+
+def forecast_demand(
+    conn: sqlite3.Connection, business_date: str, days: int = 1, max_days: int = 7
+) -> dict:
+    days = max(1, min(int(days), max_days))
     txs = _load_transactions_up_to(conn, business_date)
     raw = predict_days(txs, FORECAST_MENU, days=days)
     if "error" in raw:
@@ -80,7 +93,6 @@ def forecast_demand(conn: sqlite3.Connection, business_date: str, days: int = 1)
     total_porsi = sum(int(p["prediksi_porsi"]) for p in preds)
     total_omzet = sum(int(p["prediksi_omzet"]) for p in preds)
 
-    # Estimasi porsi per menu untuk horizon prediksi
     menu_proj = [
         {
             "menu_id": mid,
@@ -96,6 +108,7 @@ def forecast_demand(conn: sqlite3.Connection, business_date: str, days: int = 1)
         "horizon_hari": days,
         "metode": raw["metode"],
         "data_historis_hari": raw["data_historis_hari"],
+        "mae_tipe": raw["mae_tipe"],
         "mae_porsi": raw["mae_porsi"],
         "mae_omzet": raw["mae_omzet"],
         "mae_omzet_teks": rp(raw["mae_omzet"]) if raw["mae_omzet"] is not None else "-",
@@ -126,7 +139,6 @@ def calculate_restock(
     shares = _menu_share_14d(conn, business_date)
     total_porsi = float(fc["total_prediksi_porsi"])
 
-    # Hitung kebutuhan per bahan dari resep x proporsi menu 14 hari x total prediksi porsi
     recipe_rows = conn.execute(
         "SELECT menu_id, ingredient_id, qty_per_portion FROM recipes"
     ).fetchall()
@@ -148,6 +160,7 @@ def calculate_restock(
         """
     ).fetchall()
 
+    on_order = on_order_quantities(conn)
     all_items: list[dict] = []
     by_supplier: dict[str, dict] = {}
     grand_total = 0
@@ -160,7 +173,8 @@ def calculate_restock(
         unit_price = int(ing["unit_price"])
         need = round(need_map.get(iid, 0.0), 2)
         target = round(need * (1.0 + safety_pct / 100.0) + min_stock, 2)
-        deficit = round(max(0.0, target - stock), 2)
+        incoming = round(on_order.get(iid, 0.0), 2)
+        deficit = round(max(0.0, target - stock - incoming), 2)
 
         if deficit > 0:
             packs = math.ceil(deficit / pack_size)
@@ -177,6 +191,7 @@ def calculate_restock(
             "satuan": ing["unit"],
             "stok_saat_ini": stock,
             "stok_minimum": min_stock,
+            "sedang_dipesan": incoming,
             "kebutuhan_prediksi": need,
             "target_stok": target,
             "kekurangan": deficit,

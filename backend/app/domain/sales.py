@@ -76,7 +76,6 @@ def get_sales_summary(conn: sqlite3.Connection, target_date: str) -> dict:
         item["omzet_estimasi_teks"] = rp(item["omzet_estimasi"])
         item["persen"] = pct(item["omzet_estimasi"], estimated_rev)
 
-    # Perbandingan dengan rata-rata 7 hari sebelumnya
     d = date.fromisoformat(target_date)
     start_7 = (d - timedelta(days=7)).isoformat()
     end_7 = (d - timedelta(days=1)).isoformat()

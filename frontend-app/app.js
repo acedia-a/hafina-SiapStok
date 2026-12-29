@@ -51,7 +51,9 @@ function triggerViewEnter(el) {
 }
 
 (function initShell() {
-  document.querySelectorAll(".logo").forEach((el) => { el.innerHTML = HAFINA_LOGO_SVG; });
+  document.querySelectorAll(".logo").forEach((el) => {
+    el.innerHTML = HAFINA_LOGO_SVG;
+  });
 
   const topbar = document.querySelector(".topbar");
   if (topbar && !topbar.querySelector(".topbar-logo")) {
@@ -63,24 +65,23 @@ function triggerViewEnter(el) {
     topbar.insertBefore(headerLogo, topbar.firstChild);
   }
 
-  let session = {};
-  try { session = JSON.parse(localStorage.getItem("webkasir_session") || "{}"); } catch (e) { session = {}; }
+  let session = window.WebKasirAuth ? window.WebKasirAuth.getSession() : {};
   const getSessionAccount = () => {
     if (!session.email) return null;
     try {
       const users = JSON.parse(localStorage.getItem("webkasir_users") || "{}");
-      return users[session.email.toLowerCase()] || window.WebKasirAuth?.demoUsers[session.email.toLowerCase()] || null;
+      return users[session.email.toLowerCase()] || null;
     } catch (e) { return null; }
   };
   const showFrozenOverlay = () => {
     if (document.querySelector(".account-frozen-overlay")) return;
     const overlay = document.createElement("div");
     overlay.className = "account-frozen-overlay";
-    overlay.innerHTML = `<section class="account-frozen-dialog" role="alertdialog" aria-modal="true" aria-labelledby="frozenTitle" aria-describedby="frozenDescription"><span class="account-frozen-icon" aria-hidden="true">!</span><h1 id="frozenTitle">Akun dibekukan</h1><p id="frozenDescription">Akses sementara dihentikan oleh Pemilik. Hubungi Pemilik untuk membuka kembali akun.</p><button type="button" class="owner-primary-btn" data-frozen-logout>Keluar</button></section>`;
+    overlay.innerHTML = `<section class="account-frozen-dialog" role="alertdialog" aria-modal="true" aria-labelledby="frozenTitle" aria-describedby="frozenDescription"><span class="account-frozen-icon" aria-hidden="true">!</span><h1 id="frozenTitle">Akun dibekukan</h1><p id="frozenDescription">Akses sementara dihentikan oleh pemilik. Hubungi pemilik untuk membuka kembali akun.</p><button type="button" class="owner-primary-btn" data-frozen-logout>Keluar</button></section>`;
     overlay.addEventListener("click", (event) => {
       if (!event.target.closest("[data-frozen-logout]")) return;
-      localStorage.removeItem("webkasir_session");
-      window.location.href = "index.html";
+      window.WebKasirAuth?.clearSession();
+      window.location.replace("index.html");
     });
     document.body.classList.add("account-frozen");
     document.querySelectorAll(".sidebar, .main, .arc-hub-trigger").forEach((element) => { element.inert = true; });
@@ -93,33 +94,57 @@ function triggerViewEnter(el) {
     document.querySelectorAll(".sidebar, .main, .arc-hub-trigger").forEach((element) => { element.inert = false; });
   };
   const account = getSessionAccount();
-  if (!account || account.deleted || account.approved === false) {
-    localStorage.removeItem("webkasir_session");
+  // Server belum terhubung: jangan keluarkan pengguna, tampilkan halaman dan coba lagi lewat sinkronisasi.
+  const connected = Boolean(window.WebKasirClock);
+  if (!session.token) {
+    window.location.replace("index.html");
+    return;
+  }
+  if (connected && (!account || account.deleted || account.approved === false)) {
+    window.WebKasirAuth?.clearSession();
     window.location.replace("index.html");
     return;
   }
   if (account?.frozen === true) showFrozenOverlay();
-  const name = session.name || "Hafina";
+
+  // Cegah Backspace di luar kolom input & tombol Kembali browser mengeluarkan pengguna dari sesi.
+  const isEditableTarget = (el) => {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName.toLowerCase();
+    if (tag === "textarea") return !el.readOnly && !el.disabled;
+    if (tag === "input") {
+      const nonText = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
+      return !nonText.has(String(el.type || "text").toLowerCase()) && !el.readOnly && !el.disabled;
+    }
+    return false;
+  };
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Backspace") return;
+    if (!isEditableTarget(event.target)) event.preventDefault();
+  });
+  if (window.history?.replaceState && window.history?.pushState) {
+    window.history.replaceState({ hafinaGuard: true }, "", window.location.href);
+    window.history.pushState({ hafinaActive: true }, "", window.location.href);
+    window.addEventListener("popstate", () => {
+      window.history.pushState({ hafinaActive: true }, "", window.location.href);
+    });
+  }
+
+  const name = session.name || "Pemilik Hafina";
   const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const nameEl = document.getElementById("userName");
   const avEl = document.getElementById("userAvatar");
   if (nameEl) nameEl.textContent = name;
-  if (avEl) avEl.textContent = initials.length === 1 ? (name.slice(0, 2).toUpperCase()) : initials;
+  if (avEl) avEl.textContent = initials.length === 1 ? name.slice(0, 2).toUpperCase() : initials;
 
-  // Tanggal di header ikut berganti saat lewat tengah malam, tanpa memuat ulang halaman
-  let shownDay = "";
-  function syncToday() {
-    const today = new Date();
-    if (today.toDateString() === shownDay) return;
-    const isNewDay = shownDay !== "";
-    shownDay = today.toDateString();
-    const dateEl = document.getElementById("todayDate");
-    if (dateEl) dateEl.textContent = today.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-    if (isNewDay) window.dispatchEvent(new Event("daychange"));
+  const dateEl = document.getElementById("todayDate");
+  if (dateEl) {
+    const opts = dateEl.dataset.format === "short"
+      ? { weekday: "long", day: "numeric", month: "short", year: "numeric" }
+      : { day: "numeric", month: "long", year: "numeric" };
+    dateEl.textContent = window.WebKasirAuth.now().toLocaleDateString("id-ID", opts).replace(/\./g, "");
   }
-  syncToday();
-  setInterval(syncToday, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncToday(); });
 
   // Navigasi menu melingkar
   const sidebar = document.querySelector(".sidebar");
@@ -180,7 +205,7 @@ function triggerViewEnter(el) {
       const focus = Math.max(0, 1 - absD / 2.25);
       const slotScale = minScale + (maxScale - minScale) * Math.pow(focus, 1.35);
 
-      const stagger = Math.min(0.22, absD * 0.065);
+        const stagger = Math.min(0.22, absD * 0.065);
       const localOpen = Math.max(0, Math.min(1, (openProgress - stagger) / (1 - stagger)));
 
       const x = hubOriginX + (targetX - hubOriginX) * localOpen;
@@ -209,7 +234,7 @@ function triggerViewEnter(el) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastRafTime) / 1000));
     lastRafTime = now;
 
-    const rawT = openDuration > 0 ? Math.min(1, (now - openStart) / openDuration) : 1;
+      const rawT = openDuration > 0 ? Math.min(1, (now - openStart) / openDuration) : 1;
     const easedT = targetOpen === 1
       ? 1 - Math.pow(1 - rawT, 4)
       : rawT < 0.5
@@ -217,7 +242,7 @@ function triggerViewEnter(el) {
         : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
     openProgress = openFrom + (targetOpen - openFrom) * easedT;
 
-    const smoothFactor = 1 - Math.exp(-11 * dt);
+      const smoothFactor = 1 - Math.exp(-11 * dt);
     currentOffset += (targetOffset - currentOffset) * smoothFactor;
 
     const offsetSettled = Math.abs(targetOffset - currentOffset) < 0.0015;
@@ -382,7 +407,16 @@ function triggerViewEnter(el) {
       const ownerSettingsView = document.getElementById("ownerSettingsView");
       const ownerAiView = document.getElementById("ownerAiView");
       if (dashboardView && ownerHistoryView && ownerProductsView && ownerFinanceView && ownerEmployeesView && ownerSettingsView && ownerAiView && ["nav-ringkasan", "nav-riwayat", "nav-produk", "nav-ai", "nav-keuangan", "nav-karyawan", "nav-pengaturan"].includes(a.dataset.testid)) {
-        const view = a.dataset.testid === "nav-riwayat" ? "history" : a.dataset.testid === "nav-produk" ? "products" : a.dataset.testid === "nav-ai" ? "ai" : a.dataset.testid === "nav-keuangan" ? "finance" : a.dataset.testid === "nav-karyawan" ? "employees" : a.dataset.testid === "nav-pengaturan" ? "settings" : "dashboard";
+        const viewMap = {
+          "nav-ringkasan": ["dashboard", dashboardView],
+          "nav-riwayat": ["history", ownerHistoryView],
+          "nav-produk": ["products", ownerProductsView],
+          "nav-ai": ["ai", ownerAiView],
+          "nav-keuangan": ["finance", ownerFinanceView],
+          "nav-karyawan": ["employees", ownerEmployeesView],
+          "nav-pengaturan": ["settings", ownerSettingsView],
+        };
+        const [view, activeEl] = viewMap[a.dataset.testid];
         dashboardView.hidden = view !== "dashboard";
         ownerHistoryView.hidden = view !== "history";
         ownerProductsView.hidden = view !== "products";
@@ -391,7 +425,7 @@ function triggerViewEnter(el) {
         ownerSettingsView.hidden = view !== "settings";
         ownerAiView.hidden = view !== "ai";
         document.querySelectorAll(".nav a").forEach((link) => link.classList.toggle("active", link === a));
-        triggerViewEnter([dashboardView, ownerHistoryView, ownerProductsView, ownerFinanceView, ownerEmployeesView, ownerSettingsView, ownerAiView].find((el) => !el.hidden));
+        triggerViewEnter(activeEl);
         setArcOpen(false);
         window.dispatchEvent(new CustomEvent("ownerviewshow", { detail: view }));
         return;
@@ -411,8 +445,11 @@ function triggerViewEnter(el) {
         if (showingHistory) window.dispatchEvent(new Event("historyviewshow"));
         return;
       }
-      if (a.classList.contains("active")) return setArcOpen(false);
-      showToast(`Halaman ${a.textContent.trim()} segera hadir (demo).`);
+      if (a.classList.contains("active")) {
+        setArcOpen(false);
+        return;
+      }
+      showToast(`Halaman ${a.textContent.trim()} belum tersedia.`);
     });
   });
 
@@ -465,7 +502,7 @@ function triggerViewEnter(el) {
     });
 
     modal.querySelector("#confirmLogoutBtn")?.addEventListener("click", () => {
-      localStorage.removeItem("webkasir_session");
+      window.WebKasirAuth?.clearSession();
       window.location.replace("index.html");
     });
 
@@ -490,19 +527,220 @@ function triggerViewEnter(el) {
     modal.querySelector("#confirmLogoutBtn")?.focus();
   };
   document.getElementById("sbLogout")?.addEventListener("click", handleLogout);
+  window.addEventListener("accountemailchange", (e) => {
+    if (e.detail?.email) session.email = e.detail.email;
+    if (e.detail?.token) session.token = e.detail.token;
+  });
   window.addEventListener("storage", (e) => {
     if (e.key !== "webkasir_users") return;
     const updatedAccount = getSessionAccount();
     if (!updatedAccount || updatedAccount.deleted || updatedAccount.approved === false) {
-      localStorage.removeItem("webkasir_session");
+      window.WebKasirAuth?.clearSession();
       window.location.replace("index.html");
     } else if (updatedAccount?.frozen === true) showFrozenOverlay();
     else hideFrozenOverlay();
   });
-  // Tombol pada halaman Tentang membuka menu terkait
+
+  // Header menempel dan indikator gulir
+  if (topbar) {
+    let progressBar = topbar.querySelector(".scroll-progress");
+    if (!progressBar) {
+      progressBar = document.createElement("div");
+      progressBar.className = "scroll-progress";
+      progressBar.setAttribute("aria-hidden", "true");
+      topbar.appendChild(progressBar);
+    }
+
+    const updateTopbarScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      topbar.classList.toggle("is-scrolled", y > 18);
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+      progressBar.style.width = `${pct.toFixed(1)}%`;
+    };
+
+    window.addEventListener("scroll", updateTopbarScroll, { passive: true });
+    window.addEventListener("resize", updateTopbarScroll, { passive: true });
+    updateTopbarScroll();
+  }
+
+// Animasi tampil saat digulir
+  const revealSelector = [
+    ".sec-head",
+    ".owner-page-heading",
+    ".history-heading",
+    ".stat",
+    ".split",
+    ".owner-summary-card",
+    ".owner-panel",
+    ".finance-overview",
+    ".history-stat",
+    ".history-panel",
+    ".order__left",
+    ".order__right",
+    ".account-settings-action",
+    ".about-hero",
+    ".about-card",
+    ".ai-section > *",
+    ".ai-card",
+    ".ai-panel",
+    ".ai-box",
+    ".ai-grid > *",
+    "main section > .card",
+    "main section > article",
+  ].join(", ");
+
+  const revealObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver(
+        (entries) => {
+          let batchIdx = 0;
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+                    const delay = Math.min(batchIdx * 95, 380);
+            el.style.transitionDelay = `${delay}ms`;
+            batchIdx += 1;
+            el.classList.add("is-visible");
+            setTimeout(() => {
+              el.style.transitionDelay = "";
+            }, delay + 1100);
+            revealObserver.unobserve(el);
+          });
+        },
+        {
+          threshold: 0.12,
+          rootMargin: "0px 0px -50px 0px",
+        }
+      )
+    : null;
+
+  function initScrollReveal(scope = document) {
+    const targets = Array.from(scope.querySelectorAll(revealSelector));
+
+    targets.forEach((el) => {
+      if (el.closest("[hidden]") || el.offsetParent === null) return;
+          if (el.parentElement?.closest(".reveal-item")) return;
+
+      if (!revealObserver) {
+        el.classList.add("is-visible");
+        return;
+      }
+
+      el.classList.remove("is-visible");
+      el.style.transitionDelay = "0ms";
+      el.classList.add("reveal-item");
+      revealObserver.observe(el);
+    });
+  }
+
+  // Overlay pemuatan dan animasi kartu
+  let activeSkeletonCount = 0;
+  let skeletonSafetyTimer = null;
+
+  function showPageSkeleton(maxWaitMs = 8000) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    activeSkeletonCount += 1;
+
+    let veil = document.querySelector(".page-skeleton-veil");
+    if (!veil) {
+      veil = document.createElement("div");
+      veil.className = "page-skeleton-veil";
+      veil.setAttribute("aria-hidden", "true");
+      veil.innerHTML = `
+        <div class="page-sk-head">
+          <div style="display:flex;flex-direction:column;gap:8px;width:280px;max-width:65%;">
+            <div class="skeleton" style="height:28px;width:100%;"></div>
+            <div class="skeleton" style="height:13px;width:68%;"></div>
+          </div>
+          <div class="skeleton" style="height:42px;width:150px;"></div>
+        </div>
+        <div class="page-sk-grid-3">
+          <div class="page-sk-box"><div class="skeleton" style="height:14px;width:48%;"></div><div class="skeleton" style="height:28px;width:62%;"></div><div class="skeleton" style="height:12px;width:78%;"></div></div>
+          <div class="page-sk-box"><div class="skeleton" style="height:14px;width:52%;"></div><div class="skeleton" style="height:28px;width:40%;"></div><div class="skeleton" style="height:12px;width:72%;"></div></div>
+          <div class="page-sk-box"><div class="skeleton" style="height:14px;width:55%;"></div><div class="skeleton" style="height:28px;width:58%;"></div><div class="skeleton" style="height:12px;width:74%;"></div></div>
+        </div>
+        <div class="page-sk-panel">
+          <div class="skeleton" style="height:100%;min-height:180px;"></div>
+          <div style="display:flex;flex-direction:column;gap:14px;justify-content:center;">
+            <div class="skeleton" style="height:120px;width:120px;border-radius:50%;margin:0 auto;"></div>
+            <div class="skeleton" style="height:13px;width:85%;margin:0 auto;"></div>
+            <div class="skeleton" style="height:13px;width:65%;margin:0 auto;"></div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(veil);
+    } else {
+      veil.classList.remove("is-hidden");
+    }
+
+    clearTimeout(skeletonSafetyTimer);
+    skeletonSafetyTimer = setTimeout(() => {
+      activeSkeletonCount = 0;
+      hidePageSkeleton(true);
+    }, maxWaitMs);
+  }
+
+  function hidePageSkeleton(force = false) {
+    activeSkeletonCount = force ? 0 : Math.max(0, activeSkeletonCount - 1);
+    if (activeSkeletonCount > 0) return;
+
+    clearTimeout(skeletonSafetyTimer);
+    const veil = document.querySelector(".page-skeleton-veil");
+    if (veil) {
+      requestAnimationFrame(() => {
+        veil.classList.add("is-hidden");
+        setTimeout(() => {
+          if (activeSkeletonCount === 0) veil.remove();
+        }, 460);
+      });
+    }
+    requestAnimationFrame(() => initScrollReveal());
+  }
+
+  function handleViewTransition() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    requestAnimationFrame(() => initScrollReveal());
+  }
+
+  window.HafinaMotion = {
+    showPageSkeleton,
+    hidePageSkeleton,
+    initScrollReveal,
+    renderProductSkeletons(container, count = 6) {
+      if (!container) return;
+      container.innerHTML = Array.from({ length: count }, () => `
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skeleton skeleton-thumb"></div>
+          <div class="skeleton skeleton-line"></div>
+          <div class="skeleton skeleton-line skeleton-line--sm"></div>
+          <div class="skeleton skeleton-line skeleton-line--price"></div>
+        </div>
+      `).join("");
+    },
+    applyStaircase(container, itemSelector) {
+      if (!container) return;
+      container.querySelectorAll(itemSelector).forEach((card, idx) => {
+        card.classList.remove("product-stair");
+        card.style.setProperty("--stair-i", String(Math.min(idx, 12)));
+        void card.offsetWidth;
+        card.classList.add("product-stair");
+      });
+    },
+  };
+
+  initScrollReveal();
+  window.addEventListener("ownerviewshow", handleViewTransition);
+  window.addEventListener("historyviewshow", handleViewTransition);
+
+  // Navigasi halaman Tentang
   document.addEventListener("click", (e) => {
-    const target = e.target.closest("[data-about-goto]")?.dataset.aboutGoto;
-    if (target) document.querySelector(`.sidebar .nav a[data-testid="${target}"]`)?.click();
+    if (e.target.closest(".settings-tab-btn[data-settings-tab='about']")) {
+      setTimeout(() => initScrollReveal(), 60);
+    }
+
+    const gotoBtn = e.target.closest("[data-about-goto]");
+    if (!gotoBtn) return;
+    const navLink = document.querySelector(`.sidebar .nav a[data-testid="${gotoBtn.dataset.aboutGoto}"]`);
+    if (navLink) navLink.click();
   });
-  window.addEventListener("accountemailchange", (e) => { session.email = e.detail.email; });
 })();

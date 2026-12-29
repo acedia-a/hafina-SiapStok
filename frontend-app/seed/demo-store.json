@@ -1,0 +1,132 @@
+{
+  "webkasir_products": [
+    {
+      "id": "p1",
+      "name": "Bolu Kemojo",
+      "description": "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh",
+      "category": "Makanan",
+      "price": 25000,
+      "stock": 20,
+      "unit": "kotak",
+      "updated": "",
+      "icon": "🍰"
+    },
+    {
+      "id": "p2",
+      "name": "Pisang Kipas",
+      "description": "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)",
+      "category": "Makanan",
+      "price": 25000,
+      "stock": 24,
+      "unit": "porsi",
+      "updated": "",
+      "icon": "🍌"
+    },
+    {
+      "id": "p3",
+      "name": "Ketan Talam",
+      "description": "Ketan talam lembut lapis durian/pandan khas Melayu Riau",
+      "category": "Makanan",
+      "price": 45000,
+      "stock": 14,
+      "unit": "kotak",
+      "updated": "",
+      "icon": "🍮"
+    },
+    {
+      "id": "p4",
+      "name": "Lopek Bugi",
+      "description": "Kue ketan isi inti kelapa gula aren bungkus daun pisang",
+      "category": "Makanan",
+      "price": 12000,
+      "stock": 30,
+      "unit": "porsi",
+      "updated": "",
+      "icon": "🍃"
+    },
+    {
+      "id": "p5",
+      "name": "Es Laksamana Mengamuk",
+      "description": "Es mangga kweni, santan gurih, sirup gula & biji selasih",
+      "category": "Minuman",
+      "price": 18000,
+      "stock": 32,
+      "unit": "gelas",
+      "updated": "",
+      "icon": "🥭"
+    },
+    {
+      "id": "p6",
+      "name": "Es Tebak",
+      "description": "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM",
+      "category": "Minuman",
+      "price": 15000,
+      "stock": 28,
+      "unit": "gelas",
+      "updated": "",
+      "icon": "🍧"
+    },
+    {
+      "id": "p7",
+      "name": "Kopi Liberika Riau",
+      "description": "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)",
+      "category": "Minuman",
+      "price": 16000,
+      "stock": 35,
+      "unit": "gelas",
+      "updated": "",
+      "icon": "☕"
+    },
+    {
+      "id": "p8",
+      "name": "Es Lancang Kuning",
+      "description": "Es mangga kweni segar, sirup jeruk, nata de coco & selasih",
+      "category": "Minuman",
+      "price": 18000,
+      "stock": 26,
+      "unit": "gelas",
+      "updated": "",
+      "icon": "🍹"
+    },
+    {
+      "id": "p9",
+      "name": "Roti Jala",
+      "description": "Roti jala lembut dengan Kuah Kari Ayam & Kinca Durian",
+      "category": "Makanan",
+      "price": 20000,
+      "stock": 18,
+      "unit": "porsi",
+      "updated": "",
+      "icon": "🥞"
+    },
+    {
+      "id": "p10",
+      "name": "Sagu Lempeng",
+      "description": "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh",
+      "category": "Tambahan",
+      "price": 15000,
+      "stock": 10,
+      "unit": "bungkus",
+      "updated": "",
+      "icon": "🫓"
+    }
+  ],
+  "webkasir_users": {
+    "pemilik@demo.com": {
+      "name": "Pemilik Hafina",
+      "role": "pemilik",
+      "approved": true
+    },
+    "karyawan@demo.com": {
+      "name": "Karyawan Hafina",
+      "role": "karyawan",
+      "approved": true
+    }
+  },
+  "webkasir_expenses": [],
+  "webkasir_bank_account": {
+    "bank": "BNI",
+    "number": "1234567890",
+    "owner": "Toko Hafina"
+  }
+}

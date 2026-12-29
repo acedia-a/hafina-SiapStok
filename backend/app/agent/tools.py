@@ -1,4 +1,4 @@
-"""Registrasi 9 tool agen SiapStok (OpenAI function calling) & proteksi gerbang persetujuan."""
+"""Registrasi 10 tool agen SiapStok dan proteksi gerbang persetujuan."""
 from __future__ import annotations
 
 import json
@@ -43,7 +43,6 @@ def _pydantic_to_openai_params(model: type[BaseModel]) -> dict:
     props = {}
     for k, v in raw.get("properties", {}).items():
         clean = {pk: pv for pk, pv in v.items() if pk not in ("title",)}
-        # Sederhanakan anyOf nullable agar kompatibel di semua model Groq
         if "anyOf" in clean:
             non_null = [t for t in clean["anyOf"] if t.get("type") != "null"]
             if non_null:
@@ -90,6 +89,38 @@ def _handle_inventory(conn: sqlite3.Connection, ctx: ToolContext, args: EmptyArg
     return inventory.check_inventory(conn)
 
 
+_CATEGORY_LABELS: dict[str, str] = {
+    "kue_oleh_oleh": "Kue & Oleh-oleh",
+    "gorengan": "Gorengan",
+    "minuman": "Minuman",
+    "makanan_ringan": "Makanan Ringan",
+    "makanan": "Makanan",
+    "tambahan": "Tambahan",
+}
+
+
+def _handle_menu_catalog(conn: sqlite3.Connection, ctx: ToolContext, args: EmptyArgs) -> dict:
+    rows = conn.execute(
+        "SELECT id, name, price, category FROM menu WHERE active = 1 ORDER BY id"
+    ).fetchall()
+    caps = {m["menu_id"]: m for m in inventory.compute_menu_capacities(conn)}
+    items = []
+    for r in rows:
+        cap_info = caps.get(r["id"])
+        cat_raw = str(r["category"] or "").strip().lower()
+        items.append({
+            "nama": r["name"],
+            "kategori": _CATEGORY_LABELS.get(cat_raw, cat_raw.replace("_", " ").title() or "Umum"),
+            "harga": int(r["price"]),
+            "harga_teks": rp(int(r["price"])),
+            "kapasitas_bahan_porsi": int(cap_info["max_portions"]) if cap_info else None,
+        })
+    return {
+        "jumlah_menu": len(items),
+        "daftar_menu": items,
+    }
+
+
 def _handle_restock(conn: sqlite3.Connection, ctx: ToolContext, args: CalculateRestockArgs) -> dict:
     return restock.calculate_restock(conn, ctx.business_date, safety_pct=args.safety_pct, days=args.days)
 
@@ -98,7 +129,6 @@ def _handle_propose_closing(
     conn: sqlite3.Connection, ctx: ToolContext, args: ProposeDailyClosingArgs
 ) -> dict:
     """Bangun usulan tutup buku satu bulan penuh (1x per bulan)."""
-    # Bulan dibaca dari perintah asli pemilik, bukan dari argumen LLM
     run = conn.execute("SELECT command FROM agent_runs WHERE id = ?", (ctx.run_id,)).fetchone()
     if run is not None:
         requested = closing.requested_month(run["command"], ctx.business_date)
@@ -211,7 +241,6 @@ def _handle_propose_po(
     """Bangun usulan Purchase Order dari hitungan server (Anti-spam: cegah PO pending ganda)."""
     sup_id = args.supplier_id.strip().upper()
 
-    # Anti-spam: cegah duplikasi PO pending untuk pemasok yang sama
     existing_rows = conn.execute(
         "SELECT id, title, summary, payload_json FROM approvals "
         "WHERE kind = 'purchase_order' AND status = 'pending'"
@@ -256,7 +285,7 @@ def _handle_propose_po(
         "items": supplier_group["items"],
         "total_amount": supplier_group["total_estimasi"],
         "total_amount_teks": supplier_group["total_estimasi_teks"],
-        "note": (args.note or f"Pesanan restock untuk persiapan {args.days} hari ke depan.").strip(),
+        "note": (args.note or f"Pesanan restok untuk persiapan {args.days} hari ke depan.").strip(),
     }
 
     apv_id = db.new_approval_id()
@@ -323,6 +352,12 @@ TOOLS: dict[str, ToolSpec] = {
         description="Periksa posisi stok seluruh bahan baku saat ini terhadap stok minimum dan status aman/menipis.",
         args_model=EmptyArgs,
         handler=_handle_inventory,
+    ),
+    "get_menu_catalog": ToolSpec(
+        name="get_menu_catalog",
+        description="Ambil daftar lengkap oleh-oleh, kue, makanan, dan minuman yang aktif dijual di Toko Hafina beserta harga, kategori, dan kapasitas bahan baku.",
+        args_model=EmptyArgs,
+        handler=_handle_menu_catalog,
     ),
     "calculate_restock": ToolSpec(
         name="calculate_restock",
@@ -395,12 +430,11 @@ def _trim_obj(obj: Any, max_list: int = 10) -> Any:
 
 def compact_for_llm(result: dict, max_chars: int = 6000) -> str:
     """Ringkas hasil tool agar tetap aman dalam konteks LLM (<= 6000 karakter)."""
-    trimmed = _trim_obj(result, max_list=10)
+    trimmed = _trim_obj(result, max_list=25)
     text = json.dumps(trimmed, ensure_ascii=False, default=str)
     if len(text) <= max_chars:
         return text
-    # Potong daftar lebih ketat bila masih melebihi batas
-    trimmed = _trim_obj(result, max_list=4)
+    trimmed = _trim_obj(result, max_list=8)
     text = json.dumps(trimmed, ensure_ascii=False, default=str)
     if len(text) <= max_chars:
         return text

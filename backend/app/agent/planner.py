@@ -11,6 +11,7 @@ _DAYS_RE = re.compile(r"\b(\d+)\s*hari\b", re.I)
 _SAFETY_RE = re.compile(r"(?:safety|pengaman|cadangan)\s*(?:stok|stock)?\s*(\d{1,2})\s*%?", re.I)
 
 
+
 def _words(*phrases: str) -> re.Pattern[str]:
     """Cocokkan kata utuh, supaya 'po' tidak ikut terbaca dari 'porsi' atau 'populer'."""
     return re.compile(r"\b(" + "|".join(phrases) + r")\b", re.I)
@@ -40,6 +41,13 @@ _RESTOCK_RE = _words(
 )
 _FORECAST_RE = _words("prediksi", "perkiraan", "proyeksi", "ramalan", "besok")
 _STOCK_RE = _words("stok", "stock", "menipis", "bahan baku", "inventaris")
+_MENU_RE = re.compile(
+    r"\b(oleh\s*-?\s*oleh|oleh2|katalog|daftar\s+(menu|produk|makanan|minuman|kue|barang|dagangan)|"
+    r"(menu|produk|makanan|minuman|kue|oleh2|oleh\s*-?\s*oleh)\s+(apa|aja|saja|yang\s+(ada|tersedia|dijual))|"
+    r"apa\s+(aja|saja)\s+.*?(hafina|menu|produk|oleh2|oleh\s*-?\s*oleh|jual|tersedia)|"
+    r"jual\s+apa)\b",
+    re.I,
+)
 _SALES_RE = _words(
     "penjualan", "omzet", "omset", "transaksi", "laporan", "pendapatan", "terjual", "terlaris",
     "laris", "laku", "populer", "porsi",
@@ -104,6 +112,12 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
         if has_sales:
             return simple(
                 "sales_only", [f"Rekap penjualan untuk {target_date}"], [("get_sales_summary", {"date": target_date})]
+            )
+        if _MENU_RE.search(command):
+            return simple(
+                "menu_only",
+                ["Mengambil daftar oleh-oleh dan menu yang tersedia di Toko Hafina"],
+                [("get_menu_catalog", {})],
             )
         if has_stock:
             return simple("stock_only", ["Periksa posisi stok bahan baku saat ini"], [("check_inventory", {})])
@@ -204,7 +218,7 @@ def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
             return (
                 "**Halo! Selamat datang di Asisten AI SiapStok.**\n"
                 "Ada yang bisa saya bantu untuk operasional **Toko Hafina** hari ini?\n"
-                "- **Cek penjualan & stok:** Tanya omzet hari ini, menu terlaris, atau bahan yang menipis.\n"
+                "- **Cek penjualan & stok:** Tanya omzet hari ini, menu terlaris, daftar oleh-oleh yang tersedia, atau bahan yang menipis.\n"
                 "- **Audit & rencana belanja:** Cek catatan transaksi janggal dan siapkan usulan restok.\n"
                 "- **Riset pasar & pemasok:** Tanya kisaran harga pasar, rekomendasi pemasok bahan baku, atau info produk saingan.\n"
                 "- **Tutup buku bulanan:** Ketik `Tutup buku bulan lalu` atau `Tutup buku <nama bulan>`."
@@ -271,6 +285,16 @@ def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
             f"- **Perkiraan Kebutuhan ({fc['horizon_hari']} hari):** Sekitar **{fc['total_prediksi_porsi']} porsi** "
             f"(estimasi omzet {fc['total_prediksi_omzet_teks']})."
         )
+
+    cat = facts.get("get_menu_catalog")
+    if isinstance(cat, dict) and isinstance(cat.get("daftar_menu"), list):
+        if len(facts) <= 2 and "get_sales_summary" not in facts:
+            lines = [f"**Daftar Oleh-oleh & Menu Tersedia di Hafina ({cat['jumlah_menu']} produk)**"]
+        else:
+            lines.append(f"- **Menu Tersedia ({cat['jumlah_menu']} produk):**")
+        for m in cat["daftar_menu"]:
+            cap_note = f" · bahan cukup ±{m['kapasitas_bahan_porsi']} porsi" if m.get("kapasitas_bahan_porsi") is not None else ""
+            lines.append(f"- **{m['nama']}** ({m['kategori']}) — {m['harga_teks']}{cap_note}")
 
     inv = facts.get("check_inventory")
     if isinstance(inv, dict) and "items" in inv:

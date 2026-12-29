@@ -1,6 +1,4 @@
-/* Asisten AI SiapStok (Anti-spam + Verifikasi Tutup Buku + Log Minimalis + Modal Penolakan Elegan).
- * Terhubung ke backend FastAPI SiapStok (port 8000) melalui proxy Vite `/ai-api`.
- */
+/* Asisten AI SiapStok — terhubung ke backend FastAPI melalui gateway /ai-api (khusus Pemilik). */
 (function () {
   "use strict";
 
@@ -11,9 +9,13 @@
   const view = $("ownerAiView");
   const modal = $("aiKeyModal");
   const actionModal = $("aiActionModal");
-  const drawer = $("aiDrawer");
   const fab = $("aiFab");
+  const drawer = $("aiDrawer");
   if (!view || !modal) return;
+
+  function syncFabVisibility() {
+    if (fab) fab.hidden = view.hidden;
+  }
 
   const esc = (v) =>
     String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -60,34 +62,13 @@
 
   let pollTimer = null;
 
-  async function api(path, options = {}) {
-    let res;
-    try {
-      res = await fetch(API_BASE + path, {
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-        ...options,
-      });
-    } catch {
-      throw new Error("Tidak dapat terhubung ke backend SiapStok (port 8000). Pastikan server Python sudah berjalan.");
-    }
-    const text = await res.text();
-    let data = {};
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = { raw: text };
-    }
-    if (!res.ok) {
-      const msg = data.detail || data.message || data.error || `Permintaan gagal (HTTP ${res.status})`;
-      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
-    }
-    return data;
-  }
+  const api = (path, { method, body } = {}) =>
+    window.WebKasirSync.request(API_BASE + path, { method, body, timeoutMs: 60000 });
 
   const formatDateTime = (iso) =>
     iso ? new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
 
-  // ---------- MODAL AKSI ELEGAN (VERIFIKASI TUTUP BUKU & PENOLAKAN) ----------
+  // Modal verifikasi dan penolakan
   function openActionModal(title, bodyHtml) {
     if (!actionModal) return;
     $("aiActionTitle").textContent = title;
@@ -103,7 +84,7 @@
     $("aiActionBody").innerHTML = "";
   }
 
-  // ---------- STATUS & MUAT SEMUA ----------
+  // Status dan pemuatan data
   async function refreshStatus() {
     const badge = $("aiStatusBadge");
     const text = $("aiStatusText");
@@ -118,6 +99,9 @@
           badge.classList.remove("is-on");
           text.textContent = "Backend SiapStok Aktif · Mode Perencana Aturan";
         }
+        // Di server demo kunci API dipasang pengelola, jadi tombol pengaturannya disembunyikan.
+        const keyButton = view.querySelector('[data-ai-action="open-key"]');
+        if (keyButton) keyButton.hidden = Boolean(s.llm_config_locked);
       }
       if (pendingBadge) {
         const n = Number(s.pending_approvals || 0);
@@ -127,16 +111,21 @@
     } catch {
       if (badge && text) {
         badge.classList.remove("is-on");
-        text.textContent = "Backend SiapStok (port 8000) Belum Terhubung";
+        text.textContent = "Layanan AI belum terhubung";
       }
     }
   }
 
-  async function refreshAll() {
-    await Promise.all([refreshStatus(), loadDashboard(), loadApprovals(), loadDataView(), loadLogs()]);
+  async function refreshAll({ showSkeleton = false } = {}) {
+    if (showSkeleton) window.HafinaMotion?.showPageSkeleton();
+    try {
+      await Promise.all([refreshStatus(), loadDashboard(), loadApprovals(), loadDataView(), loadLogs()]);
+    } finally {
+      if (showSkeleton) window.HafinaMotion?.hidePageSkeleton();
+    }
   }
 
-  // ---------- 1. RINGKASAN & DASBOR ----------
+  // Ringkasan dan dasbor
   async function loadDashboard() {
     const box = $("aiDashboardResult");
     const sub = $("aiDashSub");
@@ -169,12 +158,12 @@
 
       box.innerHTML = `
         <div class="ai-metrics">
-          <div class="ai-metric"><small>Omzet Estimasi Hari Ini</small><b>${esc(s.omzet_estimasi_teks || "-")}</b><small>${s.jumlah_transaksi || 0} trx · ${s.total_porsi || 0} porsi</small></div>
+          <div class="ai-metric"><small>Omzet Tercatat Hari Ini</small><b>${esc(s.omzet_tercatat_teks || "-")}</b><small>${s.jumlah_transaksi || 0} trx · ${s.total_porsi || 0} porsi${s.transaksi_nominal_kosong ? ` · ${s.transaksi_nominal_kosong} nominal kosong` : ""}</small></div>
           <div class="ai-metric"><small>Catatan Transaksi</small><b>${d.anomalies?.jumlah_anomali || 0} temuan</b><small>Tinggi: ${d.anomalies?.ringkasan_tingkat?.tinggi || 0} · Sedang: ${d.anomalies?.ringkasan_tingkat?.sedang || 0}</small></div>
           <div class="ai-metric"><small>Stok Menipis</small><b>${d.inventory?.jumlah_menipis || 0} bahan</b><small>${d.reconciliation?.jumlah_selisih || 0} selisih resep · ${d.counts?.purchase_orders || 0} PO</small></div>
           <div class="ai-metric"><small>Perkiraan Besok</small><b>${fc.total_prediksi_porsi || 0} porsi</b><small>Est. ${esc(fc.total_prediksi_omzet_teks || "-")}</small></div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;">
+        <div class="ai-two-col">
           <div>
             <h3 style="margin:0 0 8px;font-size:0.95rem;">Sorotan Catatan Hari Ini</h3>
             ${anomHtml || '<p class="ai-sub">Tidak ada kejanggalan transaksi hari ini.</p>'}
@@ -195,7 +184,7 @@
     }
   }
 
-  // ---------- 2. PERSETUJUAN (HITL) ----------
+  // Antrean persetujuan
   async function loadApprovals() {
     const box = $("aiApprovalsResult");
     if (!box) return;
@@ -284,7 +273,7 @@
       }
       const res = await api(`/api/approvals/${encodeURIComponent(id)}/approve`, {
         method: "POST",
-        body: JSON.stringify(body),
+        body,
       });
       closeActionModal();
       notify(res.purchase_order ? "Pesanan disetujui dan dikirim ke pemasok!" : "Tutup buku bulanan resmi disetujui!");
@@ -337,7 +326,7 @@
     try {
       await api(`/api/approvals/${encodeURIComponent(id)}/reject`, {
         method: "POST",
-        body: JSON.stringify({ reason }),
+        body: { reason },
       });
       closeActionModal();
       notify("Usulan berhasil ditolak.");
@@ -347,15 +336,16 @@
     }
   }
 
-  // ---------- 3. STOK & WEBHOOK ----------
+  // Stok fisik dan riwayat pemasok
   async function loadDataView() {
     const box = $("aiDataResult");
     if (!box) return;
     try {
-      const [invRes, inboxRes] = await Promise.all([api("/api/inventory"), api("/api/mock-supplier/inbox")]);
+      const [invRes, inboxRes, poRes] = await Promise.all([api("/api/inventory"), api("/api/mock-supplier/inbox"), api("/api/purchase-orders")]);
       const bdate = invRes.business_date;
       const reconItems = invRes.reconciliation?.items || [];
       const inbox = inboxRes.inbox || [];
+      const orderStatus = new Map((poRes.purchase_orders || []).map((po) => [po.id, po.status]));
 
       const stockRows = reconItems
         .map(
@@ -374,18 +364,22 @@
         ? inbox
             .map((item) => {
               const itemsText = (item.payload?.items || []).map((x) => `${x.nama} (${x.qty} ${x.satuan})`).join(", ");
+              const receipt = orderStatus.get(item.po_id) === "received"
+                ? '<div style="opacity:.75;font-size:0.8rem;margin-top:6px;">Barang sudah diterima, stok sudah bertambah.</div>'
+                : `<button type="button" class="owner-outline-btn" style="margin-top:8px;" data-ai-receive="${esc(item.po_id)}">Barang sudah diterima</button>`;
               return `
               <div style="padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;font-size:0.86rem;background:#fcfbfa;">
                 <strong>${esc(item.supplier_name || "Pemasok")}</strong> · Total: <strong>${esc(item.payload?.total_amount_teks || "-")}</strong>
                 <div style="opacity:.85;margin-top:3px;">Daftar: ${esc(itemsText || "-")}</div>
                 ${item.payload?.note ? `<div style="opacity:.75;font-size:0.8rem;margin-top:2px;">Catatan: "${esc(item.payload.note)}"</div>` : ""}
+                ${receipt}
               </div>`;
             })
             .join("")
         : '<p class="ai-sub">Belum ada pesanan yang terkirim ke pemasok.</p>';
 
       box.innerHTML = `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+        <div class="ai-two-col">
           <div>
             <h3 style="margin:0 0 8px;font-size:0.95rem;">Stok Fisik Harian</h3>
             <div class="ai-scroll">
@@ -406,7 +400,7 @@
     }
   }
 
-  // ---------- 4. LOG MINIMALIS (KETUK UNTUK DETAIL) ----------
+  // Riwayat aktivitas AI
   async function loadLogs() {
     const box = $("aiLogsResult");
     if (!box) return;
@@ -470,7 +464,7 @@
     }
   }
 
-  // ---------- FLOATING MULTI-WINDOW AGEN AI ----------
+  // Jendela mengambang Agen AI
   function openDrawer() {
     if (!drawer) return;
     drawer.classList.add("is-open");
@@ -675,14 +669,17 @@
     input.value = "";
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "...";
     }
-    const botBubble = appendChat("bot", "<em>Sedang memproses permintaan Anda...</em>");
+    const botBubble = appendChat(
+      "bot",
+      `<div class="ai-typing-wave" role="status" aria-label="Agen AI sedang memproses"><span></span><span></span><span></span></div>`
+    );
+    if (botBubble) botBubble.classList.add("ai-msg--loading");
 
     try {
       const created = await api("/api/runs?wait=false", {
         method: "POST",
-        body: JSON.stringify({ command: cmd }),
+        body: { command: cmd },
       });
 
       stopPolling();
@@ -693,7 +690,6 @@
             stopPolling();
             if (btn) {
               btn.disabled = false;
-              btn.textContent = "Kirim";
             }
             const pendingCount = (detail.approvals || []).filter((a) => a.status === "pending").length;
             const ctaHtml =
@@ -701,6 +697,7 @@
                 ? `<div class="ai-msg-cta"><span>Ada <strong>${pendingCount} usulan</strong> baru.</span><button type="button" class="ai-btn" style="padding:6px 12px;font-size:12px;" data-ai-scroll="aiSecApprovals">Lihat Persetujuan</button></div>`
                 : "";
             if (botBubble) {
+              botBubble.classList.remove("ai-msg--loading");
               botBubble.innerHTML = detail.error
                 ? `<div class="ai-alert ai-alert--err" style="margin:0;">${esc(detail.error)}</div>`
                 : `${formatReadableText(detail.summary || "Permintaan selesai diproses.")}${ctaHtml}`;
@@ -711,24 +708,27 @@
           }
         } catch {
           stopPolling();
+          if (botBubble) {
+            botBubble.classList.remove("ai-msg--loading");
+            botBubble.innerHTML = `<div class="ai-alert ai-alert--err" style="margin:0;">Koneksi terputus saat memproses permintaan. Silakan coba lagi.</div>`;
+          }
           if (btn) {
             btn.disabled = false;
-            btn.textContent = "Kirim";
           }
         }
       }, 1100);
     } catch (err) {
       if (botBubble) {
+        botBubble.classList.remove("ai-msg--loading");
         botBubble.innerHTML = `<div class="ai-alert ai-alert--err" style="margin:0;">${esc(err.message)}</div>`;
       }
       if (btn) {
         btn.disabled = false;
-        btn.textContent = "Kirim";
       }
     }
   }
 
-  // ---------- MODAL GROQ API KEY ----------
+  // Modal konfigurasi kunci API Groq
   function openKeyModal() {
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
@@ -753,7 +753,7 @@
     try {
       const res = await api("/api/llm/config", {
         method: "POST",
-        body: JSON.stringify({ api_key: key, persist_env: true, verify_first: true }),
+        body: { api_key: key, persist_env: true, verify_first: true },
       });
       if (input) input.value = "";
       if (alertBox) alertBox.innerHTML = `<div class="ai-alert ai-alert--ok">Berhasil terhubung! (${esc(res.key_masked)}) — Mode LLM aktif.</div>`;
@@ -764,7 +764,7 @@
     }
   }
 
-  // ---------- EVENT WIRING ----------
+  // Pengikatan event halaman
   $("aiAgentForm")?.addEventListener("submit", submitAgentCommand);
 
   async function handleAiClick(e) {
@@ -793,6 +793,21 @@
     const rejBtn = e.target.closest("[data-ai-reject]");
     if (rejBtn) return promptReject(rejBtn.dataset.aiReject, rejBtn.dataset.aiTitle);
 
+    const receiveBtn = e.target.closest("[data-ai-receive]");
+    if (receiveBtn) {
+      receiveBtn.disabled = true;
+      try {
+        await api(`/api/purchase-orders/${encodeURIComponent(receiveBtn.dataset.aiReceive)}/receive`, { method: "POST", body: {} });
+        await window.WebKasirSync?.refresh?.();
+        window.dispatchEvent(new CustomEvent("hafina:inventory-updated"));
+        notify("Stok bahan baku bertambah sesuai PO! Kapasitas pembuatan produk di menu Produk ikut diperbarui.");
+      } catch (err) {
+        notify(err.message);
+      }
+      await refreshAll();
+      return;
+    }
+
     const stkBtn = e.target.closest("[data-ai-save-stock]");
     if (stkBtn) {
       const iid = stkBtn.dataset.aiSaveStock;
@@ -801,7 +816,7 @@
       try {
         await api(`/api/stock-counts/${encodeURIComponent(dt)}/${encodeURIComponent(iid)}`, {
           method: "PATCH",
-          body: JSON.stringify({ closing: val }),
+          body: { closing: val },
         });
         notify("Stok akhir berhasil diperbarui.");
         await refreshAll();
@@ -817,24 +832,33 @@
     if (act === "open-key") openKeyModal();
     if (act === "toggle-drawer") drawer?.classList.contains("is-open") ? closeDrawer() : openDrawer();
     if (act === "close-drawer") closeDrawer();
-    if (act === "reset-drawer") resetDrawerGeometry();
-    if (act === "refresh-all") refreshAll();
+    if (act === "refresh-all") refreshAll({ showSkeleton: true });
     if (act === "refresh-approvals") loadApprovals();
     if (act === "refresh-data") loadDataView();
     if (act === "refresh-logs") loadLogs();
+    if (act === "reset-drawer") resetDrawerGeometry();
     if (act === "reset-demo") {
+      if (!window.confirm("Kembalikan semua data demo ke awal? Pesanan, persetujuan, dan riwayat agen milik penguji lain juga ikut terhapus.")) return;
       try {
-        await api("/api/demo/reset", { method: "POST" });
+        await api("/api/demo/reset", { method: "POST", body: {} });
+        window.dispatchEvent(new Event("demoreset"));
         notify("Data demo berhasil direset.");
-        await refreshAll();
+        await refreshAll({ showSkeleton: true });
       } catch (err) {
         notify(err.message || "Gagal mereset demo.");
       }
     }
   }
 
-  // Tombol mengambang dan jendela agen berada di luar halaman Asisten AI
-  [view, fab, drawer].forEach((el) => el?.addEventListener("click", handleAiClick));
+  view.addEventListener("click", handleAiClick);
+  fab?.addEventListener("click", handleAiClick);
+  drawer?.addEventListener("click", handleAiClick);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (modal.classList.contains("is-open") || actionModal?.classList.contains("is-open")) return;
+    if (drawer?.classList.contains("is-open")) closeDrawer();
+  });
 
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest("[data-ai-close]")) closeKeyModal();
@@ -849,18 +873,13 @@
     if (confirmReject) return executeReject(confirmReject.dataset.aiConfirmReject);
   });
 
-  function syncFabVisibility() {
-    if (fab) fab.hidden = view.hidden;
-  }
-
-  window.addEventListener("daychange", refreshAll);
   window.addEventListener("ownerviewshow", (e) => {
     syncFabVisibility();
-    if (e.detail === "ai") refreshAll();
+    if (e.detail === "ai") refreshAll({ showSkeleton: true });
     else closeDrawer();
   });
 
   syncFabVisibility();
-  if (!view.hidden) refreshAll();
+  if (!view.hidden) refreshAll({ showSkeleton: true });
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
 })();

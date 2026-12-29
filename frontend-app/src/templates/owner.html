@@ -50,17 +50,17 @@
           <div class="card stat" data-testid="stat-total">
             <div class="stat__head"><span class="ic-circle"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M7 17h10"/></svg></span>Total penjualan</div>
             <div class="stat__val" id="statTotal">Rp0</div>
-            <div class="stat__foot"><span class="badge"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="chgTotal">0,0%</span></span>dari periode sebelumnya</div>
+            <div class="stat__foot"><span class="badge badge--flat"><svg class="i badge__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg><span id="chgTotal">0,0%</span></span>dari periode sebelumnya</div>
           </div>
           <div class="card stat" data-testid="stat-orders">
             <div class="stat__head"><span class="ic-circle"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>Pesanan selesai</div>
             <div class="stat__val" id="statOrders">0</div>
-            <div class="stat__foot"><span class="badge"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="chgOrders">0,0%</span></span>dari periode sebelumnya</div>
+            <div class="stat__foot"><span class="badge badge--flat"><svg class="i badge__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg><span id="chgOrders">0,0%</span></span>dari periode sebelumnya</div>
           </div>
           <div class="card stat" data-testid="stat-avg">
             <div class="stat__head"><span class="ic-circle"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v6M8 11h8M6 15h12M4 19h16"/></svg></span>Rata-rata pesanan</div>
             <div class="stat__val" id="statAvg">Rp0</div>
-            <div class="stat__foot"><span class="badge"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="chgAvg">0,0%</span></span>dari periode sebelumnya</div>
+            <div class="stat__foot"><span class="badge badge--flat"><svg class="i badge__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg><span id="chgAvg">0,0%</span></span>dari periode sebelumnya</div>
           </div>
         </div>
 
@@ -97,7 +97,7 @@
         <div class="sec-head">
           <div>
             <h2>Prediksi Penjualan</h2>
-            <p>Pilih tanggal prediksi dari besok hingga 30 hari ke depan.</p>
+            <p id="predNote">Perkiraan omzet harian</p>
           </div>
           <label class="select">
             <select id="predSelect" style="min-width:226px" data-testid="prediction-date-select"></select>
@@ -142,10 +142,51 @@
     <main class="content owner-products" id="ownerProductsView" hidden>
       <div class="owner-page-heading">
         <div><h1>Produk</h1><p>Kelola menu, harga, dan ketersediaan produk toko.</p></div>
-        <button class="owner-primary-btn" id="addProductButton">＋ Tambah produk</button>
+        <div class="owner-page-actions">
+          <button type="button" class="owner-danger-outline-btn" id="toggleDeleteProductsBtn" aria-pressed="false">Hapus produk</button>
+          <button type="button" class="owner-primary-btn" id="addProductButton">＋ Tambah produk</button>
+        </div>
       </div>
+      <section class="stock-bridge" id="ownerStockBridge" aria-label="Ringkasan stok makanan dan bahan dapur">
+        <div class="stock-bridge__copy">
+          <h2>Stok Makanan &amp; Bahan Dapur</h2>
+          <p>Setiap kali stok produk ditambah, bahan baku otomatis berkurang sesuai resep dan tidak bisa melebihi sisa bahan dapur. Penjualan di kasir mengurangi stok kue siap jual.</p>
+        </div>
+        <div class="stock-bridge__stats">
+          <div class="stock-bridge__stat"><small>Produk tersedia</small><strong id="stockBridgeProducts">—</strong></div>
+          <div class="stock-bridge__stat"><small>Bahan dapur menipis</small><strong id="stockBridgeIngredients">—</strong></div>
+        </div>
+        <div class="stock-bridge__actions">
+          <button type="button" class="owner-primary-btn" id="openIngredientsModalBtn">Restok Bahan Baku</button>
+        </div>
+      </section>
+      <section class="owner-panel promo-panel" id="ownerPromoPanel" aria-label="Promo toko">
+        <header class="owner-panel-heading promo-panel__head">
+          <div>
+            <h2>Promo Toko (Kendali Pemilik)</h2>
+            <p>Buat promo harga satuan atau paket bundling. Promo aktif otomatis diterapkan di kasir Karyawan.</p>
+          </div>
+          <div class="promo-panel__actions">
+            <button type="button" class="owner-outline-btn" id="addUnitPromoBtn">Buat Promo Satuan</button>
+            <button type="button" class="owner-primary-btn" id="addBundlePromoBtn">Buat Promo Bundling</button>
+          </div>
+        </header>
+        <div class="promo-list" id="ownerPromoList"></div>
+      </section>
       <div class="product-toolbar"><label class="product-search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="productSearch" type="search" placeholder="Cari nama produk..." /></label><div class="product-filters" id="productFilters"><span>Kategori:</span><button class="active" data-product-filter="Semua">Semua</button><button data-product-filter="Makanan">Makanan</button><button data-product-filter="Minuman">Minuman</button><button data-product-filter="Tambahan">Tambahan</button></div><b class="product-count" id="productCount">0 produk</b></div>
-      <section class="owner-panel product-panel"><header class="owner-panel-heading"><div><h2>Daftar produk</h2><p>Atur harga, stok, dan produk yang dijual.</p></div></header><div class="owner-table-scroll"><table class="owner-table product-table"><thead><tr><th>NAMA PRODUK</th><th>KATEGORI</th><th>HARGA</th><th>STOK</th><th>TERAKHIR DIUBAH</th><th>AKSI</th></tr></thead><tbody id="productRows"></tbody></table></div><footer class="product-footer"><span id="productFooterCount"></span><span>Daftar bisa digulir jika produk bertambah</span></footer></section>
+      <section class="owner-panel product-panel">
+        <header class="owner-panel-heading"><div><h2>Daftar produk</h2><p>Atur harga, stok, dan produk yang dijual.</p></div></header>
+        <div class="product-delete-bar" id="productDeleteBar" hidden>
+          <span class="product-delete-bar__info" id="productSelectedCount">Mode hapus aktif — klik kartu produk yang ingin dihapus</span>
+          <div class="product-delete-bar__actions">
+            <button type="button" class="owner-outline-btn" id="selectAllVisibleProductsBtn">Pilih semua</button>
+            <button type="button" class="owner-outline-btn" id="cancelDeleteProductsBtn">Batal</button>
+            <button type="button" class="owner-danger-btn" id="confirmDeleteProductsBtn" disabled>Hapus terpilih (0)</button>
+          </div>
+        </div>
+        <div class="product-card-grid" id="productGrid"></div>
+        <footer class="product-footer"><span id="productFooterCount"></span><span id="productFooterHint">Klik "Hapus produk" di atas untuk memilih dan menghapus produk</span></footer>
+      </section>
     </main>
     <main class="content owner-finance" id="ownerFinanceView" hidden>
       <div class="owner-page-heading"><div><h1>Keuangan</h1><p>Rincian aktivitas dan pengaturan pembayaran toko.</p></div></div>
@@ -161,7 +202,7 @@
         </div>
         <div class="finance-overview-horizontal-divider"></div>
         <div class="finance-overview-bottom">
-          <div class="finance-store-title"><h2>Kas Toko</h2><p>Saldo dari seluruh pemasukan dikurangi pengeluaran tercatat.</p></div>
+          <div class="finance-store-title"><h2>Kas Toko</h2><p id="storeCashNarrative" class="store-cash-narrative">Belum ada arus kas tercatat.</p></div>
           <div class="finance-store-balance"><small>Saldo kas</small><strong id="storeCashBalance">Rp0</strong></div>
           <div class="store-cash-breakdown"><div><small>Kas masuk · semua transaksi</small><b id="storeCashIn">Rp0</b></div><div><small>Kas keluar · pengeluaran</small><b id="storeCashOut">Rp0</b></div></div>
         </div>
@@ -178,7 +219,7 @@
         </header>
         <div class="finance-activity-groups" id="financeActivityGroups"></div>
       </section>
-      <section class="owner-panel expense-activity"><header class="owner-panel-heading"><div><h2>Aktivitas Pengeluaran</h2><p>Catat pengeluaran operasional toko.</p></div><button type="button" class="owner-primary-btn" id="addExpenseButton">＋ Tambah Pengeluaran</button></header><div class="expense-summary"><span>Total pengeluaran tercatat</span><b id="expenseTotal">Rp0</b></div><div class="owner-table-scroll"><table class="owner-table"><thead><tr><th>TANGGAL</th><th>CATATAN PENGELUARAN</th><th>NOMINAL</th></tr></thead><tbody id="expenseRows"></tbody></table></div></section>
+      <section class="owner-panel expense-activity"><header class="owner-panel-heading"><div><h2>Aktivitas Pengeluaran</h2><p>Catatan pengeluaran operasional toko.</p></div><button type="button" class="owner-primary-btn" id="addExpenseButton">＋ Tambah Pengeluaran</button></header><div class="expense-summary"><span>Total pengeluaran tercatat</span><b id="expenseTotal">Rp0</b></div><div class="owner-table-scroll"><table class="owner-table"><thead><tr><th>TANGGAL</th><th>CATATAN PENGELUARAN</th><th>NOMINAL</th></tr></thead><tbody id="expenseRows"></tbody></table></div></section>
       <section class="owner-panel finance-settings"><header class="owner-panel-heading"><div><h2>Pengaturan pembayaran</h2><p>Metode pembayaran yang tersedia untuk pelanggan.</p></div></header><div class="finance-settings-grid">
         <article class="finance-setting-card"><div class="finance-setting-heading"><div><h3>QRIS toko</h3><p>QR ini tampil pada popup pembayaran non-tunai.</p></div><span class="finance-setting-icon">▦</span></div><button class="finance-qris-preview" id="financeQrisPreview" type="button"><img id="financeQrisImage" src="/qris-hafina.svg" alt="Kode QRIS toko" /><span><b>QRIS TOKO</b><small>Hafina</small></span></button><footer><small>Tekan QRIS untuk melihat gambar.</small><button type="button" class="finance-text-btn" id="changeQris">Ganti QRIS</button></footer></article>
         <article class="finance-setting-card"><div class="finance-setting-heading"><div><h3>Rekening transfer</h3><p>Informasi rekening yang muncul di popup pembayaran.</p></div><span class="finance-setting-icon">▤</span></div><div class="finance-account-preview"><span class="finance-bank-badge" id="financeBankBadge">BANK</span><span class="finance-account-number"><small>NOMOR REKENING</small><b id="financeAccountNumber">Belum ditambahkan</b></span><b class="finance-account-owner" id="financeAccountOwner">a.n. Pemilik</b></div><footer><small id="financeAccountHint">Rekening ini akan muncul di popup pembayaran.</small><button type="button" class="finance-text-btn" id="addAccount">Tambah Rekening</button></footer></article>
@@ -217,22 +258,20 @@
         <span id="aiDashSub" class="ai-sub" style="margin:0 0 0 auto;"></span>
       </div>
 
-      <!-- 1. RINGKASAN & DASBOR -->
-      <section class="card ai-card ai-section" id="aiSecDashboard">
+            <section class="card ai-card ai-section" id="aiSecDashboard">
         <div class="ai-sec-head">
           <div>
             <h2>Ringkasan &amp; Dasbor Operasional</h2>
-            <p class="ai-sub">Pantau omzet estimasi, catatan transaksi, bahan baku menipis, dan prediksi besok.</p>
+            <p class="ai-sub">Pantau omzet, catatan transaksi, bahan baku menipis, dan prediksi besok.</p>
           </div>
         </div>
         <div id="aiDashboardResult"></div>
       </section>
 
-      <!-- 2. GERBANG PERSETUJUAN (HITL) -->
-      <section class="card ai-card ai-section" id="aiSecApprovals">
+            <section class="card ai-card ai-section" id="aiSecApprovals">
         <div class="ai-sec-head">
           <div>
-            <h2>Persetujuan Pemilik (HITL) <span id="aiPendingBadge" class="ai-count-pill" style="display:none;">0</span></h2>
+            <h2>Persetujuan Pemilik <span id="aiPendingBadge" class="ai-count-pill" style="display:none;">0</span></h2>
             <p class="ai-sub">Usulan tutup buku dan belanja bahan dari Agen AI menunggu keputusan Anda sebelum dijalankan.</p>
           </div>
           <button type="button" class="owner-outline-btn" data-ai-action="refresh-approvals">Segarkan</button>
@@ -240,20 +279,18 @@
         <div id="aiApprovalsResult"></div>
       </section>
 
-      <!-- 3. STOK FISIK & WEBHOOK PEMASOK -->
-      <section class="card ai-card ai-section" id="aiSecData">
+            <section class="card ai-card ai-section" id="aiSecData">
         <div class="ai-sec-head">
           <div>
             <h2>Stok Fisik, Rekonsiliasi &amp; Kotak Masuk Pemasok</h2>
-            <p class="ai-sub">Perbarui stok akhir bahan baku dan lihat bukti pesanan (PO) yang sudah dikirim ke pemasok.</p>
+            <p class="ai-sub">Perbarui stok akhir bahan baku dan pantau riwayat pesanan yang dikirim ke pemasok.</p>
           </div>
           <button type="button" class="owner-outline-btn" data-ai-action="refresh-data">Segarkan</button>
         </div>
         <div id="aiDataResult"></div>
       </section>
 
-      <!-- 4. LOG & RIWAYAT TINDAKAN AI -->
-      <section class="card ai-card ai-section" id="aiSecLogs">
+            <section class="card ai-card ai-section" id="aiSecLogs">
         <div class="ai-sec-head">
           <div>
             <h2>Log &amp; Riwayat Tindakan AI</h2>
@@ -267,15 +304,17 @@
     
     <main class="content account-settings" id="ownerSettingsView" hidden>
       <div class="account-settings-dialog">
-        <div class="owner-page-heading"><div><h1 id="accountSettingsTitle">Pengaturan</h1><p>Kelola akun Anda dan lihat informasi aplikasi Toko Hafina.</p></div></div>
+        <div class="owner-page-heading">
+          <div><h1 id="accountSettingsTitle">Pengaturan</h1><p>Kelola informasi akun Anda dan lihat informasi aplikasi Toko Hafina.</p></div>
+        </div>
         <div class="settings-tabs" role="tablist" aria-label="Menu pengaturan">
           <button type="button" class="settings-tab-btn active" role="tab" aria-selected="true" data-settings-tab="account">Akun</button>
           <button type="button" class="settings-tab-btn" role="tab" aria-selected="false" data-settings-tab="about">Tentang</button>
         </div>
         <div class="settings-tab-panel" data-settings-panel="account">
           <div class="account-settings-actions">
-            <article class="account-settings-action"><span class="account-settings-action-icon" aria-hidden="true">⌑</span><div><h2>Ganti kata sandi</h2><p>Perubahan langsung diterapkan pada akun Pemilik.</p></div><button type="button" class="owner-outline-btn" data-open-account-action="password">Ganti kata sandi</button></article>
-            <article class="account-settings-action"><span class="account-settings-action-icon" aria-hidden="true">@</span><div><h2>Ganti email</h2><p>Perubahan langsung diterapkan pada akun Pemilik.</p></div><button type="button" class="owner-outline-btn" data-open-account-action="email">Ganti email</button></article>
+            <article class="account-settings-action"><span class="account-settings-action-icon" aria-hidden="true">⌑</span><div><h2>Ganti kata sandi</h2><p>Perbarui kata sandi akun Pemilik secara langsung.</p></div><button type="button" class="owner-outline-btn" data-open-account-action="password">Ganti kata sandi</button></article>
+            <article class="account-settings-action"><span class="account-settings-action-icon" aria-hidden="true">@</span><div><h2>Ganti email</h2><p>Perbarui email masuk akun Pemilik secara langsung.</p></div><button type="button" class="owner-outline-btn" data-open-account-action="email">Ganti email</button></article>
             <article class="account-settings-action"><span class="account-settings-action-icon" aria-hidden="true">A</span><div><h2>Ganti nama</h2><p>Ubah nama yang ditampilkan pada akun Anda.</p></div><button type="button" class="owner-outline-btn" data-open-account-action="name">Ganti nama</button></article>
           </div>
         </div>
@@ -287,7 +326,7 @@
                   <span class="about-tag about-tag--gold">SIAPSTOK × WEB KASIR</span>
                   <span class="about-tag about-tag--cream">MELAYU RIAU EDITION</span>
                 </div>
-                <span class="about-version-pill">VERSI 6.0</span>
+                <span class="about-version-pill">VERSI 7.0</span>
               </div>
 
               <div class="about-hero__content">
@@ -314,12 +353,12 @@
                 </div>
                 <div class="about-mini-stat">
                   <strong>100% Data Lokal</strong>
-                  <span>SQLite dan JSON, tanpa layanan data pihak ketiga</span>
+                  <span>SQLite, tanpa layanan data pihak ketiga</span>
                 </div>
               </div>
             </section>
 
-            <div class="about-grid-2">
+                        <div class="about-grid-2">
               <article class="about-card about-card--problem">
                 <span class="about-pill-label about-pill-label--red">01 · Masalah di Lapangan</span>
                 <h3>Tantangan Operasional UMKM Kuliner</h3>
@@ -338,7 +377,7 @@
                 <span class="about-pill-label about-pill-label--green">02 · Solusi &amp; Peran AI</span>
                 <h3>Bukan Sekadar Chatbot, Tapi Asisten Agentik</h3>
                 <p class="about-lead">
-                  Asisten AI SiapStok terhubung ke basis data operasional Toko Hafina (data simulasi) untuk
+                  Asisten AI SiapStok terhubung langsung ke basis data transaksi nyata Toko Hafina untuk
                   memberi analisis yang dapat ditindaklanjuti dalam bahasa sehari-hari.
                 </p>
                 <ul class="about-list">
@@ -349,7 +388,7 @@
               </article>
             </div>
 
-            <div class="about-grid-3">
+                        <div class="about-grid-3">
               <article class="about-card about-impact-card">
                 <span class="about-pill-label about-pill-label--gold">Dampak Operasional</span>
                 <h3>Hemat Waktu &amp; Minim Selisih</h3>
@@ -378,7 +417,7 @@
               </article>
             </div>
 
-            <section class="about-card about-arch-card">
+                        <section class="about-card about-arch-card">
               <div class="about-section-head">
                 <div>
                   <span class="about-pill-label about-pill-label--dark">03 · Cara Kerja &amp; Teknologi</span>
@@ -396,7 +435,7 @@
                 <div class="about-step">
                   <span class="about-step__num">02</span>
                   <h4>Sinkronisasi &amp; Keamanan</h4>
-                  <p>Data kasir tersimpan di berkas JSON lokal, data agen di SQLite, dan kata sandi disimpan dalam bentuk hash.</p>
+                  <p>Data transaksi &amp; stok tersimpan di SQLite; akses tiap peran diperiksa server.</p>
                 </div>
                 <div class="about-step">
                   <span class="about-step__num">03</span>
@@ -417,11 +456,11 @@
                 <span class="about-stack-badge">Random Forest Forecast</span>
                 <span class="about-stack-badge">Human-in-the-Loop (HITL)</span>
                 <span class="about-stack-badge">SQLite Local Store</span>
-                <span class="about-stack-badge">PBKDF2 SHA-256</span>
+                <span class="about-stack-badge">Sesi HMAC SHA-256</span>
               </div>
             </section>
 
-            <section class="about-card about-team-card">
+                        <section class="about-card about-team-card">
               <div class="about-section-head">
                 <div>
                   <span class="about-pill-label about-pill-label--dark">04 · Tim Pengembang</span>
@@ -469,12 +508,13 @@
               </div>
             </section>
 
-            <section class="about-card about-cta-card">
+                        <section class="about-card about-cta-card">
               <div class="about-cta__text">
                 <span class="about-pill-label about-pill-label--red">Siap Mencoba Langsung?</span>
-                <h3>Eksplorasi Dasbor &amp; Agen AI</h3>
+                <h3>Eksplorasi Dasbor, Demo &amp; Kode Sumber</h3>
                 <p>
-                  Buka Asisten AI untuk mencoba perintah agen, atau lihat ringkasan penjualan toko.
+                  Uji langsung integrasi kasir dan Agentic AI secara real-time, tonton video demo singkat,
+                  atau tinjau arsitektur proyek di repositori GitHub kami.
                 </p>
               </div>
               <div class="about-cta__actions">
@@ -484,20 +524,43 @@
                 <button type="button" class="about-cta-btn about-cta-btn--secondary" data-about-goto="nav-ringkasan">
                   Lihat Ringkasan
                 </button>
+                <a
+                  href="https://www.youtube.com/watch?v=GANTI_ID_VIDEO_DEMO"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="about-cta-btn about-cta-btn--youtube"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/>
+                  </svg>
+                  <span>Video Demo</span>
+                </a>
+                <a
+                  href="https://github.com/USERNAME/NAMA-REPO-HAFINA"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="about-cta-btn about-cta-btn--github"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5A12 12 0 0 0 8.2 23.9c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/>
+                  </svg>
+                  <span>Repo GitHub</span>
+                </a>
               </div>
             </section>
           </div>
         </div>
       </div>
-      <div class="account-action-modal" id="changePasswordModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle"><header class="owner-dialog-heading"><div><h2 id="changePasswordTitle">Ganti kata sandi</h2><p>Perubahan langsung diterapkan pada akun Pemilik.</p></div></header><form class="account-settings-form" id="changePasswordForm"><label>Kata sandi saat ini<input type="password" id="settingsCurrentPassword" autocomplete="current-password" required /></label><label>Kata sandi baru<input type="password" id="settingsNewPassword" autocomplete="new-password" minlength="6" required /></label><label>Ulangi kata sandi baru<input type="password" id="settingsConfirmPassword" autocomplete="new-password" minlength="6" required /></label><p class="account-settings-error" id="passwordSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan perubahan</button></footer></form></section></div>
-      <div class="account-action-modal" id="changeEmailModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeEmailTitle"><header class="owner-dialog-heading"><div><h2 id="changeEmailTitle">Ganti email</h2><p>Perubahan langsung diterapkan pada akun Pemilik.</p></div></header><form class="account-settings-form" id="changeEmailForm"><div class="account-current-email"><small>Email saat ini</small><b id="settingsCurrentEmail">—</b></div><label>Kata sandi saat ini<input type="password" id="emailCurrentPassword" autocomplete="current-password" required /></label><label>Email baru<input type="email" id="settingsNewEmail" autocomplete="email" placeholder="contoh@email.com" required /></label><p class="account-settings-error" id="emailSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan perubahan</button></footer></form></section></div>
+      <div class="account-action-modal" id="changePasswordModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle"><header class="owner-dialog-heading"><div><h2 id="changePasswordTitle">Ganti kata sandi</h2><p>Perubahan langsung diterapkan untuk akun Pemilik.</p></div></header><form class="account-settings-form" id="changePasswordForm"><label>Kata sandi saat ini<input type="password" id="settingsCurrentPassword" placeholder="Sandi saat ini (demo: 123456)" autocomplete="current-password" required /></label><label>Kata sandi baru<input type="password" id="settingsNewPassword" autocomplete="new-password" minlength="6" required /></label><label>Ulangi kata sandi baru<input type="password" id="settingsConfirmPassword" autocomplete="new-password" minlength="6" required /></label><p class="account-settings-error" id="passwordSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan perubahan</button></footer></form></section></div>
+      <div class="account-action-modal" id="changeEmailModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeEmailTitle"><header class="owner-dialog-heading"><div><h2 id="changeEmailTitle">Ganti email</h2><p>Perubahan langsung diterapkan untuk akun Pemilik.</p></div></header><form class="account-settings-form" id="changeEmailForm"><div class="account-current-email"><small>Email saat ini</small><b id="settingsCurrentEmail">—</b></div><label>Kata sandi saat ini<input type="password" id="emailCurrentPassword" placeholder="Sandi saat ini (demo: 123456)" autocomplete="current-password" required /></label><label>Email baru<input type="email" id="settingsNewEmail" autocomplete="email" placeholder="contoh@email.com" required /></label><p class="account-settings-error" id="emailSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan perubahan</button></footer></form></section></div>
       <div class="account-notice-modal" id="accountNoticeModal" aria-hidden="true"><section class="account-notice-dialog" role="dialog" aria-modal="true" aria-labelledby="accountNoticeTitle"><span class="account-notice-check" aria-hidden="true">✓</span><h2 id="accountNoticeTitle">Permintaan terkirim</h2><p>Perubahan menunggu persetujuan Pemilik.</p><button class="owner-primary-btn" type="button" id="accountNoticeOk">OK</button></section></div>
-      <div class="account-action-modal" id="changeNameModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeNameTitle"><header class="owner-dialog-heading"><div><h2 id="changeNameTitle">Ganti nama</h2><p>Masukkan nama yang akan ditampilkan pada akun.</p></div></header><form class="account-settings-form" id="changeNameForm"><label>Nama baru<input type="text" id="settingsNewName" maxlength="80" autocomplete="name" required /></label><label>Kata sandi saat ini<input type="password" id="nameCurrentPassword" autocomplete="current-password" required /></label><p class="account-settings-error" id="nameSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan nama</button></footer></form></section></div>
+      <div class="account-action-modal" id="changeNameModal" aria-hidden="true"><div class="account-action-backdrop" data-close-account-action></div><section class="account-action-dialog" role="dialog" aria-modal="true" aria-labelledby="changeNameTitle"><header class="owner-dialog-heading"><div><h2 id="changeNameTitle">Ganti nama</h2><p>Masukkan nama yang akan ditampilkan pada akun.</p></div></header><form class="account-settings-form" id="changeNameForm"><label>Nama baru<input type="text" id="settingsNewName" maxlength="80" autocomplete="name" required /></label><p class="account-settings-error" id="nameSettingsError" role="alert"></p><footer class="owner-dialog-actions"><button class="owner-outline-btn" type="button" data-close-account-action>Batal</button><button class="owner-primary-btn" type="submit">Simpan nama</button></footer></form></section></div>
     </main>
   </div>
 
   <div class="owner-modal" id="ownerModal" aria-hidden="true"></div>
-  <button type="button" class="ai-fab" id="aiFab" data-ai-action="toggle-drawer" title="Buka Agen AI SiapStok" aria-label="Buka Agen AI" hidden>
+
+    <button type="button" class="ai-fab" id="aiFab" data-ai-action="toggle-drawer" title="Buka Agen AI SiapStok" aria-label="Buka Agen AI" hidden>
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
     <span>Agen AI</span>
   </button>
@@ -531,14 +594,14 @@
     <div class="ai-drawer-body" id="aiChatStream">
       <div class="ai-chat-welcome">
         <strong>Halo! Ada yang bisa saya bantu hari ini?</strong>
-        <p>Anda bisa meminta saya mengaudit transaksi, menghitung belanja besok, mengecek stok, berdiskusi soal strategi usaha, atau menutup buku bulanan. Untuk bulan lalu, sebutkan nama bulannya, misalnya "tutup buku Desember".</p>
+        <p>Anda bisa meminta saya mengaudit transaksi, mengecek stok, menyiapkan belanja besok, berdiskusi strategi usaha, atau melakukan tutup buku bulanan.</p>
       </div>
     </div>
 
     <div class="ai-drawer-quick">
       <button type="button" class="ai-quick" data-ai-cmd="Audit anomali transaksi dan rekonsiliasi stok hari ini">Audit &amp; Cek Stok</button>
       <button type="button" class="ai-quick" data-ai-cmd="Prediksi penjualan dan siapkan rencana restock besok">Rencana Restok</button>
-      <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan warung minggu ini?">Saran Omzet</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan toko minggu ini?">Saran Omzet</button>
       <button type="button" class="ai-quick" data-ai-cmd="Lakukan tutup buku bulanan">Tutup Buku Bulanan</button>
     </div>
 
@@ -560,22 +623,26 @@
         <input type="password" id="aiKeyInput" class="ai-input" placeholder="gsk_..." autocomplete="off" />
         <small>Key dimulai dengan <code>gsk_</code></small>
       </div>
-      <button type="button" class="ai-btn" data-ai-save-key>Simpan &amp; Verifikasi Koneksi</button>
+      <div class="ai-key-actions">
+        <button type="button" class="ai-btn" data-ai-save-key>Simpan &amp; Verifikasi Koneksi</button>
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="owner-outline-btn ai-groq-link">Buka Groq API Keys</a>
+      </div>
       <div class="ai-tutorial">
         <h3>📖 Tutorial: Cara Mendapatkan API Key dari Groq</h3>
         <ol>
-          <li>Buka browser dan kunjungi <strong><code>https://console.groq.com</code></strong></li>
+          <li>Klik tombol <strong>Buka Groq API Keys</strong> di atas atau buka langsung <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="ai-inline-link">https://console.groq.com/keys &#8599;</a></li>
           <li>Klik tombol <strong>Sign In</strong> (atau <strong>Sign Up</strong> jika belum punya akun)</li>
-          <li>Setelah login, klik menu <strong>API Keys</strong> di sidebar kiri</li>
+          <li>Setelah masuk, Anda akan langsung diarahkan ke halaman <strong>API Keys</strong></li>
           <li>Klik tombol <strong>Create API Key</strong></li>
-          <li>Beri nama key Anda (opsional), lalu klik <strong>Submit</strong></li>
-          <li>API Key akan muncul — klik tombol <strong>Copy</strong> untuk menyalin</li>
-          <li>Paste key tersebut ke form di atas, lalu klik <strong>Simpan &amp; Verifikasi Koneksi</strong></li>
+          <li>Beri nama kunci API Anda (opsional), lalu klik <strong>Submit</strong></li>
+          <li>Kunci API akan muncul — klik tombol <strong>Copy</strong> untuk menyalin</li>
+          <li>Tempel kunci tersebut ke kolom di atas, lalu klik <strong>Simpan &amp; Verifikasi Koneksi</strong></li>
         </ol>
         <p>💡 <strong>Catatan:</strong> API Key bersifat rahasia. Jangan bagikan ke orang lain.</p>
       </div>
     </div>
   </div>
+
   <div class="ai-modal" id="aiActionModal" aria-hidden="true">
     <div class="ai-modal-box ai-action-box" role="dialog" aria-modal="true" aria-labelledby="aiActionTitle">
       <div class="ai-modal-head">

@@ -22,8 +22,6 @@ _UNETHICAL_RE = re.compile(
     r"\b(mencuri|pencurian|curang|kecurangan|korupsi|menggelapkan|gelapkan|penipuan|menipu|pencuri|maling)\b",
     re.I,
 )
-
-# Pertanyaan pasar dijawab dengan estimasi umum, jadi angkanya tidak dicocokkan dengan data tool
 _EXTERNAL_MARKET_RE = re.compile(
     r"\b(harga\s+pasar(an)?|harga\s+jual|harga\s+bahan(\s+baku)?|pasaran|"
     r"saingan|kompetitor|pesaing|toko\s+lain|"
@@ -37,11 +35,12 @@ _TOOL_LABELS: dict[str, str] = {
     "get_sales_summary": "Mengambil ringkasan penjualan harian",
     "detect_transaction_anomalies": "Mendeteksi anomali transaksi",
     "reconcile_stock": "Merekonsiliasi stok fisik terhadap resep",
-    "forecast_demand": "Memprediksi permintaan (Random Forest)",
+    "forecast_demand": "Memprediksi permintaan penjualan",
     "check_inventory": "Memeriksa posisi stok bahan baku",
+    "get_menu_catalog": "Mengambil daftar menu dan oleh-oleh aktif toko",
     "calculate_restock": "Menghitung kebutuhan belanja per pemasok",
-    "propose_daily_closing": "Mengajukan draf Tutup Buku Bulanan (HITL)",
-    "propose_purchase_order": "Mengajukan draf Purchase Order (HITL)",
+    "propose_daily_closing": "Mengajukan draf tutup buku bulanan",
+    "propose_purchase_order": "Mengajukan draf pesanan belanja pemasok",
 }
 
 
@@ -112,7 +111,6 @@ class AgentRunner:
                     f"Agen masih menjalankan perintah lain ({active}). Tunggu sampai selesai sebelum memulai perintah baru.",
                 )
 
-            # Rate limit per jam
             one_hour_ago = (datetime.now(WIB) - timedelta(hours=1)).isoformat(timespec="seconds")
             with db.session(self.settings.database_path) as conn:
                 recent = conn.execute(
@@ -352,7 +350,6 @@ class AgentRunner:
                 ctx, seq_ref, facts, completed_tools, proposed_suppliers, tname, targs
             )
 
-        # Jika rencana mencakup restock, pastikan setiap pemasok yang butuh barang diajukan PO-nya
         if plan["intent"] in ("full", "restock_only", "audit_and_restock"):
             rs = facts.get("calculate_restock")
             if isinstance(rs, dict) and isinstance(rs.get("per_pemasok"), list):
@@ -464,7 +461,6 @@ class AgentRunner:
                                 )
                             continue
 
-                        # Jawaban akhir tanpa tool call -> periksa guardrail angka, etika, kejujuran HITL & format
                         issues = _check_summary_guardrails(content_clean, facts, command)
                         if issues and not guardrail_retried:
                             guardrail_retried = True
@@ -511,7 +507,6 @@ class AgentRunner:
                             summary = content_clean
                         break
                     else:
-                        # Batas turn tercapai
                         self._log_step(
                             run_id,
                             seq_ref,
