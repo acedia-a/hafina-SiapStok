@@ -106,13 +106,20 @@ function triggerViewEnter(el) {
   if (nameEl) nameEl.textContent = name;
   if (avEl) avEl.textContent = initials.length === 1 ? (name.slice(0, 2).toUpperCase()) : initials;
 
-  const dateEl = document.getElementById("todayDate");
-  if (dateEl) {
-    const opts = dateEl.dataset.format === "short"
-      ? { weekday: "long", day: "numeric", month: "short", year: "numeric" }
-      : { day: "numeric", month: "long", year: "numeric" };
-    dateEl.textContent = new Date().toLocaleDateString("id-ID", opts).replace(/\./g, "");
+  // Tanggal di header ikut berganti saat lewat tengah malam, tanpa memuat ulang halaman
+  let shownDay = "";
+  function syncToday() {
+    const today = new Date();
+    if (today.toDateString() === shownDay) return;
+    const isNewDay = shownDay !== "";
+    shownDay = today.toDateString();
+    const dateEl = document.getElementById("todayDate");
+    if (dateEl) dateEl.textContent = today.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    if (isNewDay) window.dispatchEvent(new Event("daychange"));
   }
+  syncToday();
+  setInterval(syncToday, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncToday(); });
 
   // Navigasi menu melingkar
   const sidebar = document.querySelector(".sidebar");

@@ -19,6 +19,7 @@ from .agent.approvals import ApprovalError
 from .agent.runner import AgentRunner, RunnerError
 from .config import Settings, get_settings
 from .domain import anomalies, inventory, reconciliation, restock, sales
+from .domain import closing as closing_svc
 from .formatting import rp
 from .llm import verifier as llm_verifier
 from .llm.client import LLMClient
@@ -79,10 +80,7 @@ def create_app(
         return app.state.settings
 
     def _bdate() -> str:
-        c = _cfg()
-        with db.session(c.database_path) as conn:
-            d = db.get_meta(conn, "business_date", "")
-        return d or seed.effective_business_date(c)
+        return seed.current_business_date(_cfg())
 
     # ---------- Health & Status ----------
     @app.get("/api/health")
@@ -116,7 +114,7 @@ def create_app(
                 "SELECT COUNT(*) FROM approvals WHERE status = 'pending'"
             ).fetchone()[0]
             closed = conn.execute(
-                "SELECT closed_at FROM daily_closings WHERE substr(business_date, 1, 7) = ?", (bdate[:7],)
+                "SELECT closed_at FROM daily_closings WHERE substr(business_date, 1, 7) = ?", (closing_svc.active_status_month(bdate),)
             ).fetchone()
         return {
             "business_name": c.business_name,
@@ -278,7 +276,7 @@ def create_app(
             inbox_count = conn.execute("SELECT COUNT(*) FROM supplier_inbox").fetchone()[0]
             closing = conn.execute(
                 "SELECT business_date, closed_at, note FROM daily_closings WHERE substr(business_date, 1, 7) = ?",
-                (bdate[:7],),
+                (closing_svc.active_status_month(bdate),),
             ).fetchone()
             latest_run = conn.execute(
                 "SELECT id, command, status, mode, model, summary, created_at FROM agent_runs ORDER BY created_at DESC LIMIT 1"

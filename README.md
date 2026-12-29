@@ -1,4 +1,4 @@
-# Hafina × SiapStok (v5)
+# Hafina × SiapStok (v6)
 
 Aplikasi kasir dan agen AI operasional untuk UMKM kuliner. Agen membaca transaksi, memeriksa kejanggalan, memprediksi permintaan, lalu mengusulkan belanja bahan dan tutup buku. Pemilik yang memutuskan. Seluruh data adalah data simulasi.
 
@@ -43,7 +43,7 @@ Buka `http://localhost:5173`.
 | Pemilik | `pemilik@demo.com` | `123456` |
 | Karyawan | `karyawan@demo.com` | `123456` |
 
-Contoh perintah di Asisten AI: `Lakukan tutup buku bulanan`
+Contoh perintah di Asisten AI: `tutup buku bulan lalu`
 
 ## Pengujian
 

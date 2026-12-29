@@ -2,6 +2,16 @@
 
 Catatan: v1 s.d. v6 direkonstruksi pada 29 Desember 2026 dari versi awal dan versi terkini proyek.
 
+## v6 · Agen lebih luas dan tanggal berjalan
+
+1. **Agen AI di ponsel.** Jendela lebih pendek, header ringkas, dan tidak menutupi halaman.
+2. **Harga pasar.** Agen boleh menjawab kisaran harga jual dan harga bahan baku sebagai estimasi umum.
+3. **Tanggal mengikuti hari ini.** Backend dan halaman berganti hari sendiri. Data hari baru ditambahkan tanpa menghapus riwayat.
+4. **Pemasok dan produk saingan.** Agen dapat merekomendasikan tempat membeli bahan dan membahas kompetitor.
+5. **Label "fiktif" dihapus.** Dari nama toko, pemasok, kontak, dan dokumen.
+6. **"hai" direspons.** Sapaan singkat tidak lagi ditolak sebagai spam.
+7. **Tutup buku menurut nama bulan.** Tanpa nama bulan berarti bulan berjalan. Bulan lalu harus disebut ("tutup buku Desember" atau "bulan lalu"). Dua bulan lalu atau lebih ditolak.
+
 ## v5 · Satu perintah dan tutup buku bulanan
 
 1. **npm run dev menyalakan semuanya.** Backend AI, API kasir, dan Vite berjalan dari satu perintah dan berhenti bersama.

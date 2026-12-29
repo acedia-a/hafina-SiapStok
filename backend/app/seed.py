@@ -1,4 +1,4 @@
-"""Seeder data sintetis 100% fiktif untuk Toko Hafina (fiktif), oleh-oleh & kuliner khas Melayu Riau.
+"""Seeder data simulasi untuk Toko Hafina, oleh-oleh & kuliner khas Melayu Riau.
 
 Semua nama toko, pemasok, transaksi, dan stok dibangkitkan deterministik (seed 2026)
 agar demo reproducible dan tidak menggunakan data asli mitra mana pun.
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -29,9 +30,9 @@ MENUS: list[dict] = [
 ]
 
 SUPPLIERS: list[dict] = [
-    {"id": "S01", "name": "UD Sembako & Tepung Riau Jaya (fiktif)", "contact": "0811-0000-0101 (fiktif)", "lead_time_days": 1},
-    {"id": "S02", "name": "CV Segar Buah, Unggas & Hasil Bumi Melayu (fiktif)", "contact": "0811-0000-0202 (fiktif)", "lead_time_days": 1},
-    {"id": "S03", "name": "Toko Kemasan & Pelengkap Minuman Pekanbaru (fiktif)", "contact": "0811-0000-0303 (fiktif)", "lead_time_days": 1},
+    {"id": "S01", "name": "UD Sembako & Tepung Riau Jaya", "contact": "0811-0000-0101", "lead_time_days": 1},
+    {"id": "S02", "name": "CV Segar Buah, Unggas & Hasil Bumi Melayu", "contact": "0811-0000-0202", "lead_time_days": 1},
+    {"id": "S03", "name": "Toko Kemasan & Pelengkap Minuman Pekanbaru", "contact": "0811-0000-0303", "lead_time_days": 1},
 ]
 
 INGREDIENTS: list[dict] = [
@@ -130,6 +131,38 @@ def _round_qty(val: float, unit: str) -> float:
     return round(val, 2)
 
 
+def _simulate_day(d: date, day_index: int, rng: random.Random, allow_missing: bool) -> list[dict]:
+    """Bangkitkan transaksi satu hari, terurut menurut jam."""
+    target_portions = _daily_target(d, day_index, rng)
+    day_items: list[dict] = []
+    portions = 0
+    while portions < target_portions:
+        m = rng.choices(MENUS, weights=_MENU_WEIGHTS, k=1)[0]
+        qty = rng.choices(_QTY_CHOICES, weights=_QTY_WEIGHTS, k=1)[0]
+        pay = rng.choices(_PAY_CHOICES, weights=_PAY_WEIGHTS, k=1)[0]
+        channel = "online" if pay == "transfer" else "kios"
+        amount: int | None = m["price"] * qty
+        if allow_missing and pay in ("qris", "transfer") and rng.random() < 0.05:
+            amount = None
+        hour = rng.randint(10, 20)
+        minute = rng.randint(0, 59)
+        day_items.append({
+            "date": d.isoformat(),
+            "time": f"{hour:02d}:{minute:02d}",
+            "menu_id": m["id"],
+            "product": m["name"],
+            "qty": qty,
+            "amount": amount,
+            "payment_method": pay,
+            "channel": channel,
+            "note": None,
+        })
+        portions += qty
+
+    day_items.sort(key=lambda r: r["time"])
+    return day_items
+
+
 def seed(path: Path | str, business_date: str) -> dict:
     """Reset seluruh tabel dan isi ulang data sintetis 60 hari hingga `business_date`."""
     db.init_schema(path)
@@ -142,34 +175,7 @@ def seed(path: Path | str, business_date: str) -> dict:
         d = bdate - timedelta(days=59 - i)
         d_iso = d.isoformat()
         d_compact = d.strftime("%Y%m%d")
-        target_portions = _daily_target(d, i, rng)
-
-        day_items: list[dict] = []
-        portions = 0
-        while portions < target_portions:
-            m = rng.choices(MENUS, weights=_MENU_WEIGHTS, k=1)[0]
-            qty = rng.choices(_QTY_CHOICES, weights=_QTY_WEIGHTS, k=1)[0]
-            pay = rng.choices(_PAY_CHOICES, weights=_PAY_WEIGHTS, k=1)[0]
-            channel = "online" if pay == "transfer" else "kios"
-            amount: int | None = m["price"] * qty
-            if d < bdate and pay in ("qris", "transfer") and rng.random() < 0.05:
-                amount = None
-            hour = rng.randint(10, 20)
-            minute = rng.randint(0, 59)
-            day_items.append({
-                "date": d_iso,
-                "time": f"{hour:02d}:{minute:02d}",
-                "menu_id": m["id"],
-                "product": m["name"],
-                "qty": qty,
-                "amount": amount,
-                "payment_method": pay,
-                "channel": channel,
-                "note": None,
-            })
-            portions += qty
-
-        day_items.sort(key=lambda r: r["time"])
+        day_items = _simulate_day(d, i, rng, allow_missing=d < bdate)
 
         # Anomali terencana pada hari bisnis terakhir (untuk demo agen)
         if d == bdate:
@@ -310,16 +316,52 @@ def seed(path: Path | str, business_date: str) -> dict:
 
 
 def ensure_seeded(settings: Settings) -> str:
-    """Pastikan basis data sudah terisi. Reseed otomatis jika kosong atau tanggal berganti."""
+    """Isi data awal bila kosong, lalu samakan tanggal bisnisnya dengan hari ini."""
     db.init_schema(settings.database_path)
-    target_date = effective_business_date(settings)
+    target = effective_business_date(settings)
     with db.session(settings.database_path) as conn:
         current = db.get_meta(conn, "business_date", "")
         tx_count = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
-    if tx_count == 0 or (settings.auto_reseed_daily and current != target_date):
-        seed(settings.database_path, target_date)
-        return target_date
-    return current or target_date
+    reseed = (settings.date_locked or settings.auto_reseed_daily) and current != target
+    if tx_count == 0 or reseed or current > target:
+        seed(settings.database_path, target)
+        return target
+    return current_business_date(settings)
+
+
+def current_business_date(settings: Settings) -> str:
+    """Tanggal bisnis aktif. Maju sendiri saat hari berganti tanpa menghapus data lama."""
+    target = effective_business_date(settings)
+    with db.session(settings.database_path) as conn:
+        current = db.get_meta(conn, "business_date", "")
+        if settings.date_locked or not current or current >= target:
+            return current or target
+        first, last = date.fromisoformat(current), date.fromisoformat(target)
+        for offset in range(1, min((last - first).days, 60) + 1):
+            _append_day(conn, last - timedelta(days=min((last - first).days, 60) - offset))
+        db.set_meta(conn, "business_date", target)
+    return target
+
+
+def _append_day(conn: sqlite3.Connection, d: date) -> None:
+    """Tambahkan transaksi dan hitung stok simulasi untuk satu hari baru."""
+    d_iso = d.isoformat()
+    rows = _simulate_day(d, 59, random.Random(d.toordinal()), allow_missing=True)
+    usage: dict[str, float] = {}
+    for idx, r in enumerate(rows, start=1):
+        conn.execute(
+            "INSERT OR IGNORE INTO transactions (id, date, time, menu_id, product, qty, amount, payment_method, channel, note) "
+            "VALUES (:id, :date, :time, :menu_id, :product, :qty, :amount, :payment_method, :channel, :note)",
+            {**r, "id": f"TRX-{d:%Y%m%d}-{idx:03d}"},
+        )
+        for ing_id, per_portion in RECIPES.get(r["menu_id"], {}).items():
+            usage[ing_id] = usage.get(ing_id, 0.0) + r["qty"] * per_portion
+    for ing in conn.execute("SELECT id, unit, stock FROM ingredients").fetchall():
+        opening = _round_qty(ing["stock"] + usage.get(ing["id"], 0.0), ing["unit"])
+        conn.execute(
+            "INSERT OR IGNORE INTO stock_counts (date, ingredient_id, opening, closing, updated_at) VALUES (?, ?, ?, ?, ?)",
+            (d_iso, ing["id"], opening, ing["stock"], db.now_iso()),
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

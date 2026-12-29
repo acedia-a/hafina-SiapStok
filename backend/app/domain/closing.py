@@ -1,25 +1,95 @@
-"""Jadwal dan rekap tutup buku bulanan (akumulasi satu bulan, bukan satu hari)."""
+"""Periode & rekap tutup buku bulanan (akumulasi satu bulan, bukan satu hari)."""
 from __future__ import annotations
 
+import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from ..formatting import BULAN, rp, tanggal
 from . import anomalies, sales
 
-# Tutup buku hanya dibuka mulai tanggal ini sampai hari terakhir bulan (25 s.d. 31)
+# Mulai tanggal ini bulan berjalan boleh ditutup; sebelumnya yang ditutup adalah bulan lalu.
 EARLIEST_CLOSING_DAY = 25
 
+# Nama bulan dalam perintah pemilik: 'tutup buku desember', 'tutup buku bulan lalu', '2026-12'
+_MONTH_NAMES = [name.lower() for name in BULAN]
+_NAMED_MONTH_RE = re.compile(rf"\b({'|'.join(_MONTH_NAMES)})\b(?:\s+(20\d{{2}}))?")
+_ISO_MONTH_RE = re.compile(r"\b(20\d{2})-(0[1-9]|1[0-2])(?:-\d{2})?\b")
 
-def current_period(business_date: str) -> tuple[date, date]:
-    """Periode bulan berjalan. Memunculkan ValueError bila tanggal aktif belum masuk jadwal."""
-    today = date.fromisoformat(business_date)
-    if today.day < EARLIEST_CLOSING_DAY:
-        raise ValueError(
-            f"Tutup buku hanya bisa dilakukan di akhir bulan (tanggal {EARLIEST_CLOSING_DAY} s.d. 31). "
-            f"Tanggal aktif sekarang {tanggal(today)}."
+
+def _month_end(d: date) -> date:
+    return (d.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+
+def _shift_month(first: date, months: int) -> date:
+    index = first.year * 12 + first.month - 1 + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def requested_month(command: str, business_date: str) -> str | None:
+    """Bulan yang disebut pemilik dalam perintah ('Januari', 'bulan ini', 'bulan lalu', 'YYYY-MM-DD')."""
+    text = command.lower()
+    current = date.fromisoformat(business_date).replace(day=1)
+    iso = _ISO_MONTH_RE.search(text)
+    if iso:
+        return f"{iso.group(1)}-{iso.group(2)}-01"
+    named = _NAMED_MONTH_RE.search(text)
+    if named:
+        month = _MONTH_NAMES.index(named.group(1)) + 1
+        if named.group(2):
+            return date(int(named.group(2)), month, 1).isoformat()
+        # Tanpa tahun: pilih kejadian terdekat (8 Januari 2027: 'Desember' = 2026, 'Februari' = 2027)
+        nearest = min(
+            (date(current.year + offset, month, 1) for offset in (-1, 0, 1)),
+            key=lambda d: abs((d.year - current.year) * 12 + d.month - current.month),
         )
-    return today.replace(day=1), today
+        return nearest.isoformat()
+    if re.search(r"\bbulan (lalu|kemarin|sebelumnya)\b", text):
+        return _shift_month(current, -1).isoformat()
+    if re.search(r"\bbulan (ini|berjalan|sekarang)\b", text):
+        return current.isoformat()
+    return None
+
+
+def active_status_month(business_date: str) -> str:
+    """Bulan acuan status tutup buku di dasbor (bulan berjalan mulai tgl 25, sebelumnya bulan lalu)."""
+    today = date.fromisoformat(business_date)
+    current = today.replace(day=1)
+    target = current if today.day >= EARLIEST_CLOSING_DAY else _shift_month(current, -1)
+    return target.isoformat()[:7]
+
+
+def resolve_period(business_date: str, requested: str | None = None) -> tuple[date, date]:
+    """Tentukan (awal, akhir) periode tutup buku.
+
+    Tanpa `requested`: selalu mengarah ke bulan berjalan (yang baru dibuka mulai tanggal 25).
+    Untuk menutup bulan lalu, pemilik harus menyebut nama bulannya atau "bulan lalu".
+    Bulan yang lebih lama dari bulan lalu (2 bulan lalu atau lebih) sudah tidak bisa ditutup lagi.
+    """
+    today = date.fromisoformat(business_date)
+    current = today.replace(day=1)
+    previous = _shift_month(current, -1)
+    current_open = today.day >= EARLIEST_CLOSING_DAY
+
+    start = current if requested is None else date.fromisoformat(requested).replace(day=1)
+    label = f"{BULAN[start.month - 1]} {start.year}"
+    if start > current:
+        raise ValueError(f"Periode {label} belum berjalan, jadi belum bisa ditutup.")
+    if start < previous:
+        prev_label = f"{BULAN[previous.month - 1]} {previous.year}"
+        raise ValueError(
+            f"Periode {label} sudah melewati batas waktu tutup buku sehingga tidak bisa ditutup lagi. "
+            f"Periode sebelumnya yang masih bisa ditutup hanya bulan lalu ({prev_label})."
+        )
+    if start == current and not current_open:
+        prev_name = BULAN[previous.month - 1]
+        prev_label = f"{prev_name} {previous.year}"
+        raise ValueError(
+            f"Periode {label} masih berjalan (tanggal aktif {tanggal(today)}). "
+            f"Tutup buku {label} baru dibuka mulai tanggal {EARLIEST_CLOSING_DAY}. "
+            f'Untuk menutup buku bulan lalu, ketik "tutup buku {prev_name}" atau "tutup buku bulan lalu" ({prev_label}).'
+        )
+    return start, min(_month_end(start), today)
 
 
 def monthly_summary(conn: sqlite3.Connection, start: date, end: date) -> dict:

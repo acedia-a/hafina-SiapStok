@@ -84,6 +84,9 @@
     return data;
   }
 
+  const formatDateTime = (iso) =>
+    iso ? new Date(iso).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+
   // ---------- MODAL AKSI ELEGAN (VERIFIKASI TUTUP BUKU & PENOLAKAN) ----------
   function openActionModal(title, bodyHtml) {
     if (!actionModal) return;
@@ -257,7 +260,7 @@
                       </div>
                       <input type="text" id="note-${esc(apv.id)}" class="ai-input ai-apv-note" value="${esc(payload.note || "")}" placeholder="Catatan tambahan (opsional)..." />
                     </div>`
-                  : `<div style="font-size:0.8rem;opacity:.75;">Diputuskan: ${esc(apv.decided_at || "-")}${apv.decision_note ? ` · Catatan: "${esc(apv.decision_note)}"` : ""}</div>`
+                  : `<div style="font-size:0.8rem;opacity:.75;">Diputuskan: ${esc(formatDateTime(apv.decided_at))}${apv.decision_note ? ` · Catatan: "${esc(apv.decision_note)}"` : ""}</div>`
               }
             </div>`;
         })
@@ -666,7 +669,7 @@
     const input = $("aiCommandInput");
     const btn = $("aiRunBtn");
     const cmd = (input?.value || "").trim();
-    if (cmd.length < 3 || btn?.disabled) return;
+    if (cmd.length < 2 || btn?.disabled) return;
 
     appendChat("user", esc(cmd));
     input.value = "";
@@ -850,6 +853,7 @@
     if (fab) fab.hidden = view.hidden;
   }
 
+  window.addEventListener("daychange", refreshAll);
   window.addEventListener("ownerviewshow", (e) => {
     syncFabVisibility();
     if (e.detail === "ai") refreshAll();

@@ -2065,6 +2065,55 @@ body.logout-modal-open { overflow: hidden; }
   .about-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
+  .ai-fab {
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 8px 13px;
+    gap: 6px;
+    font-size: 12px;
+    border-width: 2.5px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .ai-fab svg { width: 17px; height: 17px; }
+  .ai-drawer {
+    min-width: 0;
+    min-height: 0;
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    height: min(62dvh, 460px);
+    max-height: calc(100dvh - 82px);
+    border-width: 2.5px;
+    border-radius: 14px;
+    box-shadow: 0 10px 26px rgba(26, 22, 20, 0.28);
+  }
+  .ai-resize-handle { display: none; }
+  .ai-drawer-head { padding: 9px 12px; border-bottom-width: 2.5px; cursor: default; }
+  .ai-drawer-head small { display: none; }
+  .ai-drawer-avatar { width: 28px; height: 28px; border-width: 2px; border-radius: 8px; }
+  .ai-drawer-avatar svg { width: 15px; height: 15px; }
+  .ai-drawer-head h3 { font-size: 13.5px; }
+  .ai-drawer-icon-btn[data-ai-action="reset-drawer"] { display: none; }
+  .ai-drawer-close { width: 28px; height: 28px; font-size: 18px; border-width: 2px; }
+  .ai-drawer-body { padding: 10px; gap: 8px; }
+  .ai-chat-welcome { padding: 9px 11px; font-size: 12px; border-radius: 10px; }
+  .ai-msg { max-width: 94%; padding: 8px 10px; font-size: 12.5px; border-radius: 10px; box-shadow: 1.5px 1.5px 0 var(--ink); }
+  .ai-drawer-quick { padding: 6px 10px; gap: 5px; border-top-width: 2px; scrollbar-width: none; }
+  .ai-drawer-quick::-webkit-scrollbar { display: none; }
+  .ai-drawer-quick .ai-quick { font-size: 11px; padding: 4px 8px; box-shadow: 1.5px 1.5px 0 var(--ink); }
+  .ai-drawer-foot { padding: 8px 10px; gap: 6px; border-top-width: 2px; }
+  .ai-drawer-foot .ai-input { height: 36px; padding: 0 10px; font-size: 13px; min-width: 0; flex: 1; }
+  .ai-drawer-foot .ai-btn { height: 36px; padding: 0 12px; font-size: 12.5px; }
+  .ai-card { padding: 14px; }
+  .ai-sec-head h2 { font-size: 16px; }
+  .ai-status { flex-wrap: wrap; gap: 8px; }
+  .ai-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ai-metric { padding: 10px 8px; }
+  .ai-metric b { font-size: 16px; }
+  .ai-apv-note { min-width: 0; width: 100%; }
+  .ai-log-trigger { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+  .ai-log-cmd { white-space: normal; }
   .finance-settings-grid { padding: 16px; gap: 16px; }
   .finance-setting-card { padding: 16px; }
 }

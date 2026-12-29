@@ -2,7 +2,7 @@
 
 Dokumen ini disusun secara transparan untuk mendampingi **Proposal** dan **Surat Pernyataan Orisinalitas** pada **Tech League 2026: Software Development (GDGoC IPB University)**.
 
-**SiapStok** dikembangkan dengan mengadaptasi sebagian kecil modul utilitas dan peramalan dari proyek *Capstone* tim sebelumnya (aplikasi kasir & *insight* statis), lalu membangun ulang secara menyeluruh arsitektur **Agentic AI**, **Tool Calling**, **Human-in-the-Loop (HITL)**, **rekonsiliasi multi-bahan**, **eksekusi *webhook* pemasok**, **data sintetis fiktif**, serta **antarmuka web React Vite baru**.
+**SiapStok** dikembangkan dengan mengadaptasi sebagian kecil modul utilitas dan peramalan dari proyek *Capstone* tim sebelumnya (aplikasi kasir & *insight* statis), lalu membangun ulang secara menyeluruh arsitektur **Agentic AI**, **Tool Calling**, **Human-in-the-Loop (HITL)**, **rekonsiliasi multi-bahan**, **eksekusi *webhook* pemasok**, **data sintetis**, serta **antarmuka web React Vite baru**.
 
 ---
 
@@ -16,7 +16,7 @@ Dokumen ini disusun secara transparan untuk mendampingi **Proposal** dan **Surat
 | `backend/app/model_evaluation.py` | Diadaptasi ringan | Menghapus ketergantungan pada data mitra lama (`DEFAULT_MENU` → `FORECAST_MENU`) dan membersihkan catatan lama. |
 | `backend/app/llm/model_manager.py` | Dipakai ulang | Tetap digunakan untuk pemilihan otomatis model aktif Groq, *caching* disk, dan *cooldown* saat *rate limit*. |
 | `backend/app/llm/client.py` | Diperluas signifikan | Menambahkan metode `chat_with_tools()` untuk *OpenAI-compatible function calling* tanpa `response_format` serta merapikan `_request()`. |
-| `backend/tests/test_model_evaluation.py` | Diadaptasi ringan | Disesuaikan dengan kamus menu fiktif `FORECAST_MENU` (*Bolu Kemojo*). |
+| `backend/tests/test_model_evaluation.py` | Diadaptasi ringan | Disesuaikan dengan kamus menu `FORECAST_MENU`. |
 
 ---
 
@@ -24,9 +24,9 @@ Dokumen ini disusun secara transparan untuk mendampingi **Proposal** dan **Surat
 
 | Komponen / Berkas | Deskripsi Kontribusi Baru |
 |---|---|
-| `backend/app/config.py` | Konfigurasi *immutable* baru untuk SQLite, *webhook*, *rate limit*, *safety stock*, dan profil usaha fiktif. |
+| `backend/app/config.py` | Konfigurasi *immutable* baru untuk SQLite, *webhook*, *rate limit*, *safety stock*, dan profil usaha demo. |
 | `backend/app/db.py` | Lapisan basis data SQLite (*WAL mode*) dengan **14 tabel baru** (master resep, transaksi, stok, jejak agen, antrean HITL, PO, tutup buku, log *webhook*, dan kotak masuk pemasok). |
-| `backend/app/seed.py` | *Seeder* 100% deterministik (`seed=2026`) untuk **Toko Hafina (fiktif)** selama 60 hari beserta 4 jenis anomali terencana dan skenario rekonsiliasi stok. |
+| `backend/app/seed.py` | *Seeder* 100% deterministik (`seed=2026`) untuk **Toko Hafina (data sintetis)** selama 60 hari beserta 4 jenis anomali terencana dan skenario rekonsiliasi stok. |
 | `backend/app/domain/sales.py` | Analitik penjualan harian lengkap (omzet tercatat vs estimasi, top 3 menu, kanal, metode bayar, pembanding 7 hari). |
 | `backend/app/domain/anomalies.py` | Detektor 4 kategori anomali transaksi (`missing_amount`, `price_mismatch`, `duplicate`, `qty_outlier`) dengan bahasa audit netral. |
 | `backend/app/domain/reconciliation.py` | Rekonsiliasi stok multi-bahan (18 bahan baku terhadap tabel resep) dengan toleransi ±5%. |

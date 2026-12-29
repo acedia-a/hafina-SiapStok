@@ -48,15 +48,19 @@ function applyRange(key) {
 }
 
 const predSelect = document.getElementById("predSelect");
-for (let i = 1; i <= 30; i++) {
-  const d = new Date();
-  d.setDate(d.getDate() + i);
-  const opt = document.createElement("option");
-  opt.value = i;
-  opt.dataset.dow = (d.getDay() + 6) % 7;
-  opt.textContent = d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  predSelect.appendChild(opt);
+function fillPredictionDates() {
+  predSelect.innerHTML = "";
+  for (let i = 1; i <= 30; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.dataset.dow = (d.getDay() + 6) % 7;
+    opt.textContent = d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    predSelect.appendChild(opt);
+  }
 }
+fillPredictionDates();
 
 function applyPrediction() {
   const i = Number(predSelect.value);
@@ -264,16 +268,16 @@ renderOwnerSummary();
 
 const OWNER_PRODUCTS_KEY = "webkasir_products";
 const DEFAULT_PRODUCTS = [
-  { id: "p1", name: "Bolu Kemojo", description: "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh", category: "Makanan", price: 25000, stock: 20, unit: "kotak", updated: "29 Nov 2026", icon: "🍰" },
-  { id: "p2", name: "Pisang Kipas", description: "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)", category: "Makanan", price: 25000, stock: 24, unit: "porsi", updated: "29 Nov 2026", icon: "🍌" },
-  { id: "p3", name: "Ketan Talam", description: "Ketan talam lembut lapis durian/pandan khas Melayu Riau", category: "Makanan", price: 45000, stock: 14, unit: "kotak", updated: "28 Nov 2026", icon: "🍮" },
-  { id: "p4", name: "Lopek Bugi", description: "Kue ketan isi inti kelapa gula aren bungkus daun pisang", category: "Makanan", price: 12000, stock: 30, unit: "porsi", updated: "27 Nov 2026", icon: "🍃" },
-  { id: "p5", name: "Es Laksamana Mengamuk", description: "Es mangga kweni, santan gurih, sirup gula & biji selasih", category: "Minuman", price: 18000, stock: 32, unit: "gelas", updated: "29 Nov 2026", icon: "🥭" },
-  { id: "p6", name: "Es Tebak", description: "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM", category: "Minuman", price: 15000, stock: 28, unit: "gelas", updated: "29 Nov 2026", icon: "🍧" },
-  { id: "p7", name: "Kopi Liberika Riau", description: "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)", category: "Minuman", price: 16000, stock: 35, unit: "gelas", updated: "28 Nov 2026", icon: "☕" },
-  { id: "p8", name: "Es Lancang Kuning", description: "Es mangga kweni segar, sirup jeruk, nata de coco & selasih", category: "Minuman", price: 18000, stock: 26, unit: "gelas", updated: "27 Nov 2026", icon: "🍹" },
-  { id: "p9", name: "Roti Jala", description: "Roti jala lembut dengan Kuah Kari Ayam & Kinca Durian", category: "Makanan", price: 20000, stock: 18, unit: "porsi", updated: "29 Nov 2026", icon: "🥞" },
-  { id: "p10", name: "Sagu Lempeng", description: "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh", category: "Tambahan", price: 15000, stock: 10, unit: "bungkus", updated: "29 Nov 2026", icon: "🫓" },
+  { id: "p1", name: "Bolu Kemojo", description: "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh", category: "Makanan", price: 25000, stock: 20, unit: "kotak", updated: "", icon: "🍰" },
+  { id: "p2", name: "Pisang Kipas", description: "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)", category: "Makanan", price: 25000, stock: 24, unit: "porsi", updated: "", icon: "🍌" },
+  { id: "p3", name: "Ketan Talam", description: "Ketan talam lembut lapis durian/pandan khas Melayu Riau", category: "Makanan", price: 45000, stock: 14, unit: "kotak", updated: "", icon: "🍮" },
+  { id: "p4", name: "Lopek Bugi", description: "Kue ketan isi inti kelapa gula aren bungkus daun pisang", category: "Makanan", price: 12000, stock: 30, unit: "porsi", updated: "", icon: "🍃" },
+  { id: "p5", name: "Es Laksamana Mengamuk", description: "Es mangga kweni, santan gurih, sirup gula & biji selasih", category: "Minuman", price: 18000, stock: 32, unit: "gelas", updated: "", icon: "🥭" },
+  { id: "p6", name: "Es Tebak", description: "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM", category: "Minuman", price: 15000, stock: 28, unit: "gelas", updated: "", icon: "🍧" },
+  { id: "p7", name: "Kopi Liberika Riau", description: "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)", category: "Minuman", price: 16000, stock: 35, unit: "gelas", updated: "", icon: "☕" },
+  { id: "p8", name: "Es Lancang Kuning", description: "Es mangga kweni segar, sirup jeruk, nata de coco & selasih", category: "Minuman", price: 18000, stock: 26, unit: "gelas", updated: "", icon: "🍹" },
+  { id: "p9", name: "Roti Jala", description: "Roti jala lembut dengan Kuah Kari Ayam & Kinca Durian", category: "Makanan", price: 20000, stock: 18, unit: "porsi", updated: "", icon: "🥞" },
+  { id: "p10", name: "Sagu Lempeng", description: "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh", category: "Tambahan", price: 15000, stock: 10, unit: "bungkus", updated: "", icon: "🫓" },
 ];
 const ownerPxSprite = (rects) => `<svg class="px-svg px-food-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 const OWNER_PRODUCT_SPRITES = {
@@ -730,8 +734,11 @@ function saveNewProduct() {
   showToast("Produk berhasil ditambahkan.");
 }
 
-document.getElementById("historyFrom").value = dateInputKey(new Date(Date.now() - 6 * 86400000));
-document.getElementById("historyTo").value = dateInputKey(new Date());
+function resetHistoryPeriod() {
+  document.getElementById("historyFrom").value = dateInputKey(new Date(Date.now() - 6 * 86400000));
+  document.getElementById("historyTo").value = dateInputKey(new Date());
+}
+resetHistoryPeriod();
 document.getElementById("historyFrom").addEventListener("change", renderOwnerHistory);
 document.getElementById("historyTo").addEventListener("change", renderOwnerHistory);
 document.getElementById("downloadHistory").addEventListener("click", () => {
@@ -949,6 +956,14 @@ document.getElementById("financeMethodTabs")?.addEventListener("click", (e) => {
   renderFinance();
 });
 
+window.addEventListener("daychange", () => {
+  fillPredictionDates();
+  resetHistoryPeriod();
+  renderOwnerSummary();
+  renderOwnerHistory();
+  renderOwnerProducts();
+  renderFinance();
+});
 window.addEventListener("ownerviewshow", (e) => {
   if (e.detail === "history") renderOwnerHistory();
   if (e.detail === "products") renderOwnerProducts();

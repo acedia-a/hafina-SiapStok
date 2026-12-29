@@ -52,10 +52,10 @@ class Settings:
 
     # Database & Bisnis Demo
     database_path: Path = ROOT / "data" / "siapstok.db"
-    business_name: str = "Toko Hafina (fiktif)"
+    business_name: str = "Toko Hafina"
     owner_name: str = "Pemilik Hafina"
     business_date: str = ""
-    auto_reseed_daily: bool = True
+    auto_reseed_daily: bool = False
 
     # Webhook & Server
     supplier_webhook_url: str = ""
@@ -68,6 +68,11 @@ class Settings:
     max_runs_per_hour: int = 30
     agent_max_turns: int = 12
     safety_pct: float = 15.0
+
+    @property
+    def date_locked(self) -> bool:
+        """Tanggal simulasi dikunci lewat BUSINESS_DATE (untuk demo atau pengujian)."""
+        return bool(self.business_date.strip())
 
     @property
     def llm_enabled(self) -> bool:
@@ -89,10 +94,10 @@ def get_settings() -> Settings:
         llm_timeout=float(os.getenv("LLM_TIMEOUT", "30")),
         cache_dir=Path(cache_raw) if cache_raw else ROOT / "data" / "cache",
         database_path=Path(db_raw) if db_raw else ROOT / "data" / "siapstok.db",
-        business_name=os.getenv("BUSINESS_NAME", "Toko Hafina (fiktif)").strip(),
+        business_name=os.getenv("BUSINESS_NAME", "Toko Hafina").strip(),
         owner_name=os.getenv("OWNER_NAME", "Pemilik Hafina").strip(),
         business_date=os.getenv("BUSINESS_DATE", "").strip(),
-        auto_reseed_daily=_parse_bool(os.getenv("AUTO_RESEED_DAILY"), True),
+        auto_reseed_daily=_parse_bool(os.getenv("AUTO_RESEED_DAILY"), False),
         supplier_webhook_url=os.getenv("SUPPLIER_WEBHOOK_URL", "").strip(),
         webhook_secret=os.getenv("WEBHOOK_SECRET", "").strip(),
         port=int(os.getenv("PORT", "8000")),

@@ -98,8 +98,14 @@ def _handle_propose_closing(
     conn: sqlite3.Connection, ctx: ToolContext, args: ProposeDailyClosingArgs
 ) -> dict:
     """Bangun usulan tutup buku satu bulan penuh (1x per bulan)."""
+    # Bulan dibaca dari perintah asli pemilik, bukan dari argumen LLM
+    run = conn.execute("SELECT command FROM agent_runs WHERE id = ?", (ctx.run_id,)).fetchone()
+    if run is not None:
+        requested = closing.requested_month(run["command"], ctx.business_date)
+    else:
+        requested = args.date if args.date else None
     try:
-        start, end = closing.current_period(ctx.business_date)
+        start, end = closing.resolve_period(ctx.business_date, requested)
     except ValueError as e:
         return {"status": "di_luar_jadwal", "alasan": str(e)}
     target_date = end.isoformat()
@@ -326,7 +332,7 @@ TOOLS: dict[str, ToolSpec] = {
     ),
     "propose_daily_closing": ToolSpec(
         name="propose_daily_closing",
-        description="Ajukan draf Tutup Buku Bulanan ke gerbang persetujuan pemilik (HITL). Merekap satu bulan penuh, 1 kali per bulan, dan hanya dibuka tanggal 25 sampai akhir bulan. Panggil hanya bila pemilik meminta tutup buku.",
+        description="Ajukan draf Tutup Buku Bulanan ke gerbang persetujuan pemilik (HITL). Merekap satu bulan penuh, 1 kali per bulan. Tanpa menyebut bulan berarti bulan berjalan (dibuka mulai tanggal 25); untuk menutup bulan lalu pemilik harus menyebut nama bulannya atau 'bulan lalu'. Bulan yang lebih lama dari bulan lalu sudah tidak bisa ditutup lagi. TIDAK boleh dipanggil kecuali pemilik meminta tutup buku secara eksplisit.",
         args_model=ProposeDailyClosingArgs,
         handler=_handle_propose_closing,
         critical=True,

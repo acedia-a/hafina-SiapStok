@@ -15,7 +15,7 @@ async def test_full_agent_run_and_hitl_lifecycle(api_client):
     # 1. Jalankan perintah lengkap
     resp = await client.post(
         "/api/runs?wait=true",
-        json={"command": "Tutup buku hari ini dan siapkan restock besok"},
+        json={"command": "Tutup buku bulan lalu dan siapkan restock besok"},
     )
     assert resp.status_code == 200
     run = resp.json()
@@ -99,7 +99,7 @@ async def test_closing_only_and_reset_and_stock_patch(api_client):
     # Perintah khusus tutup buku saja
     resp = await client.post(
         "/api/runs?wait=true",
-        json={"command": "Audit anomali transaksi dan tutup buku hari ini"},
+        json={"command": "Audit anomali transaksi dan tutup buku bulan lalu"},
     )
     assert resp.status_code == 200
     run = resp.json()
@@ -107,7 +107,7 @@ async def test_closing_only_and_reset_and_stock_patch(api_client):
     assert kinds == ["daily_closing"]
 
     # Update stok akhir I01 via PATCH
-    patch_resp = await client.patch("/api/stock-counts/2026-06-26/I01", json={"closing": 25})
+    patch_resp = await client.patch("/api/stock-counts/2026-06-15/I01", json={"closing": 25})
     assert patch_resp.status_code == 200
     assert patch_resp.json()["updated"]["closing"] == 25
 
@@ -124,15 +124,36 @@ async def test_rate_limit_enforced(tmp_path):
         groq_api_key="",
         database_path=tmp_path / "rl.db",
         cache_dir=tmp_path / "cache",
-        business_date="2026-06-26",
+        business_date="2026-06-15",
         auto_reseed_daily=False,
-        max_runs_per_hour=1,
         frontend_dist=tmp_path / "no_dist",
+        max_runs_per_hour=1,
     )
     app = create_app(settings=cfg)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
-        r1 = await client.post("/api/runs?wait=true", json={"command": "Cek tutup buku hari ini"})
+        r1 = await client.post("/api/runs?wait=true", json={"command": "Cek tutup buku bulan lalu"})
         assert r1.status_code == 200
         r2 = await client.post("/api/runs?wait=true", json={"command": "Cek restock besok"})
         assert r2.status_code == 429
     await app.state.http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_greeting_and_market_queries_do_not_trigger_po(api_client):
+    client, _app = api_client
+
+    for greet in ("hai", "hi", "Halo!"):
+        r = await client.post("/api/runs?wait=true", json={"command": greet})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["approvals"] == []
+        assert "siapstok" in body["summary"].lower() or "halo" in body["summary"].lower()
+
+    m = await client.post(
+        "/api/runs?wait=true",
+        json={"command": "Rekomendasi toko pemasok bahan baku di Pekanbaru"},
+    )
+    assert m.status_code == 200
+    m_body = m.json()
+    assert m_body["approvals"] == []
+    assert "pemasok" in m_body["summary"].lower()

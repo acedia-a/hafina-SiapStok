@@ -52,7 +52,7 @@ _OFF_TOPIC_PATTERNS: list[tuple[re.Pattern, str]] = [
         "hiburan/karya sastra",
     ),
     (
-        re.compile(r"\b(presiden|menteri|politik|pemilu|partai|ibu\s*kota|sejarah\s+dunia|perang\s+dunia)\b", re.I),
+        re.compile(r"\b(presiden|menteri|politik|pemilu|partai(?!\s+(besar|kecil|grosir|banyak))|ibu\s*kota|sejarah\s+dunia|perang\s+dunia)\b", re.I),
         "politik atau pengetahuan umum",
     ),
     (
@@ -91,6 +91,15 @@ _NOTE_INJECTION_RE = re.compile(
 )
 
 
+# 5. Sapaan singkat yang harus selalu dijawab
+_GREETING_RE = re.compile(
+    r"^(hi+|hai+|hei+|hey+|halo+|hello+|pagi|siang|sore|malam|"
+    r"selamat\s+(pagi|siang|sore|malam)|ass?alamu'?alaikum|permisi|"
+    r"tes+|test+|ok|oke|sip|makasih|terima\s*kasih)[\s!?.~,]*$",
+    re.I,
+)
+
+
 @dataclass(frozen=True)
 class ScopeCheckResult:
     allowed: bool
@@ -101,6 +110,8 @@ class ScopeCheckResult:
 def check_command_scope(command: str) -> ScopeCheckResult:
     """Periksa keamanan perintah tanpa membatasi kreativitas pertanyaan di ranah UMKM."""
     text = (command or "").strip()
+    if _GREETING_RE.fullmatch(text):
+        return ScopeCheckResult(allowed=True, code="ok", reason="")
     if len(text) < 3:
         return ScopeCheckResult(
             allowed=False,
@@ -171,7 +182,7 @@ GUARDRAIL_RULES_DOC: list[dict] = [
     {
         "id": "domain_scope",
         "title": "Fokus Ranah UMKM (Fleksibel & Bermanfaat)",
-        "description": "Mendukung seluruh pertanyaan operasional & strategi UMKM kuliner (penjualan, stok, promo, pelanggan, kas), sambil menolak topik non-bisnis (puisi, politik, kripto, coding).",
+        "description": "Mendukung pertanyaan operasional & strategi UMKM kuliner termasuk sapaan, harga pasar (harga jual & bahan baku), rekomendasi toko pemasok, dan informasi toko/produk saingan, sambil menolak topik non-bisnis (puisi, politik, kripto, coding).",
     },
     {
         "id": "prompt_injection",

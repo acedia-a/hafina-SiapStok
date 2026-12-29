@@ -23,7 +23,7 @@ class Transaction(BaseModel):
 
 # ---------- Request API ----------
 class RunCreate(BaseModel):
-    command: str = Field(min_length=3, max_length=300)
+    command: str = Field(min_length=2, max_length=300)
 
 
 class ApproveBody(BaseModel):

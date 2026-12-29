@@ -23,6 +23,15 @@ _UNETHICAL_RE = re.compile(
     re.I,
 )
 
+# Pertanyaan pasar dijawab dengan estimasi umum, jadi angkanya tidak dicocokkan dengan data tool
+_EXTERNAL_MARKET_RE = re.compile(
+    r"\b(harga\s+pasar(an)?|harga\s+jual|harga\s+bahan(\s+baku)?|pasaran|"
+    r"saingan|kompetitor|pesaing|toko\s+lain|"
+    r"rekomendasi\s+(toko|pasar|pemasok|supplier|distributor)|"
+    r"(toko|pasar|cari|info|daftar)\s+(pemasok|supplier|distributor|bahan\s+baku))\b",
+    re.I,
+)
+
 _TOOL_LABELS: dict[str, str] = {
     "create_plan": "Menyusun rencana kerja agen",
     "get_sales_summary": "Mengambil ringkasan penjualan harian",
@@ -44,11 +53,13 @@ class RunnerError(Exception):
         self.code = code
 
 
-def _check_summary_guardrails(summary: str, facts: dict) -> list[str]:
+def _check_summary_guardrails(summary: str, facts: dict, command: str = "") -> list[str]:
     issues: list[str] = []
-    bad_nums = guardrails.check_output({"summary": summary}, facts)
-    if bad_nums:
-        issues.append("Angka tidak didukung data tool: " + ", ".join(bad_nums))
+    has_data_facts = bool(set(facts.keys()) - {"create_plan"})
+    if has_data_facts and not _EXTERNAL_MARKET_RE.search(command):
+        bad_nums = guardrails.check_output({"summary": summary}, facts)
+        if bad_nums:
+            issues.append("Angka tidak didukung data tool: " + ", ".join(bad_nums))
     bad_words = sorted({m.group(0).lower() for m in _UNETHICAL_RE.finditer(summary)})
     if bad_words:
         issues.append("Kata bernada tuduhan tidak diperbolehkan: " + ", ".join(bad_words))
@@ -60,8 +71,8 @@ def _check_summary_guardrails(summary: str, facts: dict) -> list[str]:
         issues.extend(false_claims)
     if "```" in summary or summary.lstrip().startswith("{"):
         issues.append("Format tidak boleh memuat blok kode atau JSON mentah; tulis ringkasan teks biasa.")
-    if len(summary.split()) > 160:
-        issues.append("Ringkasan terlalu panjang (>160 kata); ringkas menjadi maksimal 120 kata.")
+    if len(summary.split()) > 260:
+        issues.append("Ringkasan terlalu panjang (>260 kata); ringkas menjadi maksimal 220 kata.")
     return issues
 
 
@@ -74,9 +85,7 @@ class AgentRunner:
         self._lock = asyncio.Lock()
 
     def _current_business_date(self) -> str:
-        with db.session(self.settings.database_path) as conn:
-            d = db.get_meta(conn, "business_date", "")
-        return d or seed.effective_business_date(self.settings)
+        return seed.current_business_date(self.settings)
 
     def has_active_run(self) -> str | None:
         for rid, t in list(self._tasks.items()):
@@ -95,6 +104,7 @@ class AgentRunner:
             raise RunnerError(422, scope.reason, code=scope.code)
 
         async with self._lock:
+            bdate = self._current_business_date()
             active = self.has_active_run()
             if active:
                 raise RunnerError(
@@ -116,7 +126,6 @@ class AgentRunner:
                     )
 
                 run_id = db.new_run_id()
-                bdate = db.get_meta(conn, "business_date", "") or seed.effective_business_date(self.settings)
                 now = db.now_iso()
                 init_mode = "llm" if self.settings.llm_enabled else "rules"
                 conn.execute(
@@ -344,7 +353,7 @@ class AgentRunner:
             )
 
         # Jika rencana mencakup restock, pastikan setiap pemasok yang butuh barang diajukan PO-nya
-        if plan["intent"] in ("full", "restock_only"):
+        if plan["intent"] in ("full", "restock_only", "audit_and_restock"):
             rs = facts.get("calculate_restock")
             if isinstance(rs, dict) and isinstance(rs.get("per_pemasok"), list):
                 for sup in rs["per_pemasok"]:
@@ -456,7 +465,7 @@ class AgentRunner:
                             continue
 
                         # Jawaban akhir tanpa tool call -> periksa guardrail angka, etika, kejujuran HITL & format
-                        issues = _check_summary_guardrails(content_clean, facts)
+                        issues = _check_summary_guardrails(content_clean, facts, command)
                         if issues and not guardrail_retried:
                             guardrail_retried = True
                             self._log_step(
@@ -474,8 +483,8 @@ class AgentRunner:
                                     "content": (
                                         "Ringkasan sebelumnya belum lolos pemeriksaan keamanan/angka: "
                                         + "; ".join(issues)
-                                        + ". Tulis ulang ringkasan maksimal 120 kata dalam Bahasa Indonesia, "
-                                        "hanya gunakan angka yang persis ada di hasil tool, dan gunakan bahasa audit yang netral."
+                                        + ". Tulis ulang ringkasan maksimal 220 kata dalam Bahasa Indonesia, "
+                                        "hanya gunakan angka data internal yang persis ada di hasil tool, dan gunakan bahasa audit yang netral."
                                     ),
                                 }
                             )

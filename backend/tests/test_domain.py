@@ -76,6 +76,8 @@ def test_inventory_forecast_and_restock(tmp_settings):
     assert sup_ids == {"S01", "S02", "S03"}
     assert rs["total_belanja"] > 0
     for sup in rs["per_pemasok"]:
+        assert "fiktif" not in sup["nama_pemasok"].lower()
+        assert "fiktif" not in sup["kontak"].lower()
         for it in sup["items"]:
             # Kelipatan pack_size
             ratio = it["qty"] / it["pack_size"]

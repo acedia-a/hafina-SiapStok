@@ -474,6 +474,10 @@ document.getElementById("paymentModal").addEventListener("change", (e) => {
 
 const historyDateInput = document.getElementById("historyDate");
 historyDateInput.value = localDateKey();
+window.addEventListener("daychange", () => {
+  historyDateInput.value = localDateKey();
+  renderHistory();
+});
 historyDateInput.addEventListener("change", renderHistory);
 window.addEventListener("historyviewshow", renderHistory);
 document.getElementById("historyRows").addEventListener("click", (e) => {

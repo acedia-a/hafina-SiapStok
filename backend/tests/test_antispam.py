@@ -13,17 +13,17 @@ async def _run(client, command: str) -> dict:
 @pytest.mark.asyncio
 async def test_closing_proposal_only_once(api_client):
     client, _app = api_client
-    first = await _run(client, "Tutup buku hari ini")
+    first = await _run(client, "Tutup buku bulan lalu")
     assert [a["kind"] for a in first["approvals"]] == ["daily_closing"]
 
     # Perintah yang sama tidak menambah antrean
-    assert (await _run(client, "Tutup buku hari ini"))["approvals"] == []
+    assert (await _run(client, "Tutup buku bulan lalu"))["approvals"] == []
     pending = (await client.get("/api/approvals?status=pending")).json()["approvals"]
     assert len(pending) == 1
 
     # Setelah disetujui, bulan yang sama tidak bisa ditutup lagi
     assert (await client.post(f"/api/approvals/{pending[0]['id']}/approve", json={})).status_code == 200
-    again = await _run(client, "Tutup buku hari ini")
+    again = await _run(client, "Tutup buku bulan lalu")
     assert again["approvals"] == []
     assert "hanya bisa ditutup 1 kali" in again["summary"]
 

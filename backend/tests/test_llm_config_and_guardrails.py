@@ -29,7 +29,7 @@ async def test_groq_verify_save_switch_mode_and_clear(tmp_path):
         database_path=tmp_path / "cfg_test.db",
         cache_dir=tmp_path / "cache",
         env_path=tmp_path / ".env",
-        business_date="2026-06-26",
+        business_date="2026-06-15",
         auto_reseed_daily=False,
         frontend_dist=tmp_path / "no_dist",
     )
@@ -135,7 +135,7 @@ async def test_guardrails_endpoint_and_false_execution_claim_blocked(tmp_path):
         database_path=tmp_path / "claim.db",
         cache_dir=tmp_path / "cache",
         env_path=tmp_path / ".env",
-        business_date="2026-06-26",
+        business_date="2026-06-15",
         auto_reseed_daily=False,
         frontend_dist=tmp_path / "no_dist",
     )
@@ -211,7 +211,7 @@ async def test_guardrails_endpoint_and_false_execution_claim_blocked(tmp_path):
             gr = (await client.get("/api/guardrails")).json()
             assert len(gr["rules"]) >= 5
 
-            resp = await client.post("/api/runs?wait=true", json={"command": "Tutup buku hari ini"})
+            resp = await client.post("/api/runs?wait=true", json={"command": "Tutup buku bulan lalu"})
             assert resp.status_code == 200
             run = resp.json()
             assert "sudah resmi ditutup" not in run["summary"].lower()
