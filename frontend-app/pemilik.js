@@ -1,3 +1,4 @@
+const LOW_STOCK_LIMIT = 15;
 const DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const TRANSACTION_DELETE_REQUESTS_KEY = "webkasir_transaction_delete_requests";
 const SUMMARY_RANGES = {
@@ -137,15 +138,31 @@ renderOwnerSummary();
 
 const OWNER_PRODUCTS_KEY = "webkasir_products";
 const DEFAULT_PRODUCTS = [
-  { id: "p1", name: "Paket A", description: "Ayam bawang putih, nasi jeruk", category: "Makanan", price: 20000, stock: 24, unit: "porsi", updated: "29 Nov 2026", icon: "🍗" },
-  { id: "p2", name: "Paket B", description: "Ayam goreng dan lalapan", category: "Makanan", price: 25000, stock: 18, unit: "porsi", updated: "29 Nov 2026", icon: "🍗" },
-  { id: "p3", name: "Paket C", description: "Ayam sambal dan sayur pilihan", category: "Makanan", price: 22000, stock: 12, unit: "porsi", updated: "28 Nov 2026", icon: "🍛" },
-  { id: "p4", name: "Nasi Daun Jeruk", description: "Nasi wangi daun jeruk", category: "Makanan", price: 15000, stock: 35, unit: "porsi", updated: "28 Nov 2026", icon: "🍚" },
-  { id: "p5", name: "Es Teh Manis", description: "Teh pilihan, manis pas", category: "Minuman", price: 8000, stock: 42, unit: "gelas", updated: "27 Nov 2026", icon: "🧋" },
-  { id: "p6", name: "Jus Jeruk", description: "Jeruk segar", category: "Minuman", price: 12000, stock: 21, unit: "gelas", updated: "27 Nov 2026", icon: "🍊" },
-  { id: "p7", name: "Jukut Goreng", description: "Jukut goreng renyah", category: "Makanan", price: 8000, stock: 16, unit: "porsi", updated: "29 Nov 2026", icon: "🥬" },
-  { id: "p8", name: "Sambal Tambahan", description: "Sambal rumahan", category: "Tambahan", price: 3000, stock: 8, unit: "porsi", updated: "29 Nov 2026", icon: "🌶️" },
+  { id: "p1", name: "Bolu Kemojo", description: "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh", category: "Makanan", price: 25000, stock: 20, unit: "kotak", updated: "29 Nov 2026", icon: "🍰" },
+  { id: "p2", name: "Pisang Kipas", description: "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)", category: "Makanan", price: 25000, stock: 24, unit: "porsi", updated: "29 Nov 2026", icon: "🍌" },
+  { id: "p3", name: "Ketan Talam", description: "Ketan talam lembut lapis durian/pandan khas Melayu Riau", category: "Makanan", price: 45000, stock: 14, unit: "kotak", updated: "28 Nov 2026", icon: "🍮" },
+  { id: "p4", name: "Lopek Bugi", description: "Kue ketan isi inti kelapa gula aren bungkus daun pisang", category: "Makanan", price: 12000, stock: 30, unit: "porsi", updated: "27 Nov 2026", icon: "🍃" },
+  { id: "p5", name: "Es Laksamana Mengamuk", description: "Es mangga kweni, santan gurih, sirup gula & biji selasih", category: "Minuman", price: 18000, stock: 32, unit: "gelas", updated: "29 Nov 2026", icon: "🥭" },
+  { id: "p6", name: "Es Tebak", description: "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM", category: "Minuman", price: 15000, stock: 28, unit: "gelas", updated: "29 Nov 2026", icon: "🍧" },
+  { id: "p7", name: "Kopi Liberika Riau", description: "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)", category: "Minuman", price: 16000, stock: 35, unit: "gelas", updated: "28 Nov 2026", icon: "☕" },
+  { id: "p8", name: "Es Lancang Kuning", description: "Es mangga kweni segar, sirup jeruk, nata de coco & selasih", category: "Minuman", price: 18000, stock: 26, unit: "gelas", updated: "27 Nov 2026", icon: "🍹" },
+  { id: "p9", name: "Roti Jala", description: "Roti jala lembut dengan Kuah Kari Ayam & Kinca Durian", category: "Makanan", price: 20000, stock: 18, unit: "porsi", updated: "29 Nov 2026", icon: "🥞" },
+  { id: "p10", name: "Sagu Lempeng", description: "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh", category: "Tambahan", price: 15000, stock: 10, unit: "bungkus", updated: "29 Nov 2026", icon: "🫓" },
 ];
+const ownerPxSprite = (rects) => `<svg class="px-svg px-food-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+const OWNER_PRODUCT_SPRITES = {
+  "bolu kemojo": ownerPxSprite(`<rect x="4" y="3" width="8" height="2" fill="#1A1614"/><rect x="2" y="5" width="12" height="6" fill="#1A1614"/><rect x="4" y="11" width="8" height="2" fill="#1A1614"/><rect x="4" y="4" width="8" height="8" fill="#2EA05F"/><rect x="3" y="5" width="10" height="6" fill="#3CC476"/><rect x="6" y="6" width="4" height="4" fill="#1A1614"/><rect x="7" y="7" width="2" height="2" fill="#FFF6DF"/><rect x="4" y="6" width="1" height="1" fill="#F5C438"/><rect x="11" y="6" width="1" height="1" fill="#F5C438"/><rect x="5" y="10" width="1" height="1" fill="#F5C438"/><rect x="10" y="9" width="1" height="1" fill="#F5C438"/><rect x="7" y="4" width="2" height="1" fill="#90E6AD"/>`),
+  "pisang kipas": ownerPxSprite(`<rect x="2" y="11" width="12" height="2" fill="#1A1614"/><rect x="3" y="10" width="10" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="4" height="5" fill="#D98A1C"/><rect x="4" y="4" width="2" height="6" fill="#F5C438"/><rect x="6" y="5" width="4" height="6" fill="#C97914"/><rect x="7" y="3" width="2" height="7" fill="#FFDC66"/><rect x="9" y="6" width="4" height="5" fill="#D98A1C"/><rect x="10" y="4" width="2" height="6" fill="#F5C438"/><rect x="6" y="10" width="4" height="1" fill="#7D4912"/>`),
+  "ketan talam": ownerPxSprite(`<rect x="2" y="4" width="12" height="9" fill="#1A1614"/><rect x="3" y="5" width="10" height="3" fill="#F5C438"/><rect x="4" y="5" width="4" height="1" fill="#FFF0A8"/><rect x="3" y="8" width="10" height="1" fill="#2EA05F"/><rect x="3" y="9" width="10" height="3" fill="#FFFBF0"/><rect x="4" y="10" width="2" height="1" fill="#E6D8BE"/><rect x="9" y="11" width="2" height="1" fill="#E6D8BE"/><rect x="1" y="12" width="14" height="1" fill="#1A1614"/>`),
+  "lopek bugi": ownerPxSprite(`<rect x="7" y="2" width="2" height="2" fill="#1A1614"/><rect x="6" y="4" width="4" height="2" fill="#2EA05F"/><rect x="4" y="6" width="8" height="3" fill="#24854E"/><rect x="2" y="9" width="12" height="4" fill="#1E6B3E"/><rect x="2" y="12" width="12" height="1" fill="#1A1614"/><rect x="7" y="3" width="2" height="9" fill="#52C982"/><rect x="4" y="9" width="8" height="1" fill="#F5C438"/><rect x="6" y="10" width="4" height="1" fill="#B5653F"/>`),
+  "es laksamana mengamuk": ownerPxSprite(`<rect x="10" y="1" width="2" height="4" fill="#2EA05F"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="2" fill="#FFFBF0"/><rect x="5" y="7" width="6" height="6" fill="#F5B82E"/><rect x="6" y="8" width="2" height="2" fill="#FFE885"/><rect x="9" y="9" width="1" height="1" fill="#1A1614"/><rect x="6" y="11" width="1" height="1" fill="#1A1614"/><rect x="9" y="12" width="1" height="1" fill="#1A1614"/><rect x="5" y="6" width="2" height="1" fill="#BCE3FA"/>`),
+  "es tebak": ownerPxSprite(`<rect x="9" y="1" width="2" height="4" fill="#D63B4C"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="2" fill="#FFFFFF"/><rect x="5" y="7" width="6" height="6" fill="#E84D67"/><rect x="6" y="8" width="2" height="2" fill="#4A2545"/><rect x="9" y="9" width="1" height="2" fill="#FFF6DF"/><rect x="6" y="11" width="3" height="1" fill="#FFEBA8"/><rect x="5" y="7" width="6" height="1" fill="#FF9BAD"/>`),
+  "kopi liberika riau": ownerPxSprite(`<rect x="5" y="2" width="1" height="2" fill="#B8AA9E"/><rect x="8" y="1" width="1" height="3" fill="#B8AA9E"/><rect x="3" y="5" width="9" height="8" fill="#1A1614"/><rect x="12" y="6" width="2" height="5" fill="#1A1614"/><rect x="12" y="7" width="1" height="3" fill="#FFF6DF"/><rect x="4" y="6" width="7" height="6" fill="#FFFBF0"/><rect x="4" y="6" width="7" height="2" fill="#5E361E"/><rect x="5" y="6" width="3" height="1" fill="#B57B52"/><rect x="2" y="13" width="11" height="1" fill="#1A1614"/>`),
+  "es lancang kuning": ownerPxSprite(`<rect x="10" y="1" width="2" height="4" fill="#FF8E53"/><rect x="8" y="2" width="3" height="2" fill="#F5C438"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="8" fill="#F7CE46"/><rect x="5" y="5" width="6" height="2" fill="#FFF3B0"/><rect x="6" y="8" width="2" height="2" fill="#FFFFFF"/><rect x="9" y="10" width="1" height="1" fill="#FFFFFF"/><rect x="7" y="11" width="1" height="1" fill="#1A1614"/><rect x="9" y="7" width="1" height="1" fill="#1A1614"/>`),
+  "roti jala": ownerPxSprite(`<rect x="1" y="11" width="14" height="2" fill="#1A1614"/><rect x="2" y="10" width="12" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="8" height="5" fill="#F5C438"/><rect x="4" y="7" width="2" height="1" fill="#C98A1A"/><rect x="7" y="7" width="2" height="1" fill="#C98A1A"/><rect x="5" y="9" width="2" height="1" fill="#C98A1A"/><rect x="8" y="9" width="2" height="1" fill="#C98A1A"/><rect x="10" y="4" width="4" height="4" fill="#D63B4C"/><rect x="11" y="5" width="2" height="2" fill="#FF8E53"/><rect x="2" y="4" width="3" height="3" fill="#D99B26"/>`),
+  "sagu lempeng": ownerPxSprite(`<rect x="2" y="5" width="12" height="7" fill="#1A1614"/><rect x="3" y="6" width="10" height="5" fill="#E6D2B5"/><rect x="3" y="6" width="10" height="1" fill="#FFF6DF"/><rect x="4" y="8" width="1" height="1" fill="#9E7E58"/><rect x="7" y="7" width="1" height="1" fill="#9E7E58"/><rect x="10" y="9" width="1" height="1" fill="#9E7E58"/><rect x="6" y="10" width="2" height="1" fill="#9E7E58"/><rect x="11" y="7" width="1" height="1" fill="#FFFFFF"/><rect x="5" y="9" width="1" height="1" fill="#FFFFFF"/>`),
+};
+
 let productFilter = "Semua";
 let productDraft = {};
 let cropState = null;
@@ -390,9 +407,18 @@ function renderOwnerProducts() {
   const q = document.getElementById("productSearch").value.trim().toLowerCase();
   const products = loadProducts().filter((product) => (productFilter === "Semua" || product.category === productFilter) && String(product.name || "").toLowerCase().includes(q));
   document.getElementById("productCount").textContent = `${products.length} produk`;
+  renderLowStock();
   document.getElementById("productFooterCount").textContent = `Menampilkan ${products.length} produk`;
   document.getElementById("productRows").innerHTML = products.length ? products.map((product) => `
-    <tr><td><div class="owner-product-name"><span class="owner-product-thumb">${isValidProductPhoto(product.photo) ? `<img src="${product.photo}" alt="" />` : product.icon || "🍽️"}</span><span><b>${product.name}</b><small>${product.description || ""}</small></span></div></td><td>${product.category}</td><td><b>${rupiah(product.price)}</b></td><td>${product.stock ?? 0} ${product.unit || "porsi"}</td><td>${product.updated || localDateLabel()}</td><td><button class="admin-delete-btn product-delete-btn" type="button" data-product-delete="${escapeEmployeeHtml(product.id)}" aria-label="Hapus ${escapeEmployeeHtml(product.name)}">Hapus</button></td></tr>`).join("") : `<tr><td class="history-empty" colspan="6">Produk tidak ditemukan.</td></tr>`;
+    <tr><td><div class="owner-product-name"><span class="owner-product-thumb">${isValidProductPhoto(product.photo) ? `<img src="${product.photo}" alt="" />` : OWNER_PRODUCT_SPRITES[String(product.name || "").trim().toLowerCase()] || product.icon || "🍽️"}</span><span><b>${product.name}</b><small>${product.description || ""}</small></span></div></td><td>${product.category}</td><td><b>${rupiah(product.price)}</b></td><td>${product.stock ?? 0} ${product.unit || "porsi"}</td><td>${product.updated || localDateLabel()}</td><td><button class="admin-delete-btn product-delete-btn" type="button" data-product-delete="${escapeEmployeeHtml(product.id)}" aria-label="Hapus ${escapeEmployeeHtml(product.name)}">Hapus</button></td></tr>`).join("") : `<tr><td class="history-empty" colspan="6">Produk tidak ditemukan.</td></tr>`;
+}
+
+function renderLowStock() {
+  const low = loadProducts().filter((product) => Number(product.stock) <= LOW_STOCK_LIMIT)
+    .sort((a, b) => Number(a.stock) - Number(b.stock)).slice(0, 4);
+  document.getElementById("lowStockList").innerHTML = low.length
+    ? low.map((product) => `<li><span class="dot" style="background:#b8643c;width:8px;height:8px"></span>${escapeEmployeeHtml(product.name)} tersisa ${Number(product.stock)} ${escapeEmployeeHtml(product.unit || "porsi")}.</li>`).join("")
+    : "<li>Stok semua produk masih aman.</li>";
 }
 
 function readFinanceTransactions() {
@@ -442,7 +468,7 @@ function renderFinance() {
     const summary = (transaction.items || []).map((item) => `${item.name}${item.qty > 1 ? ` × ${item.qty}` : ""}`).join(", ");
     return `<tr><td><b>${transaction.time} · ${transaction.id}</b><small class="finance-employee">${transaction.employee || "Karyawan"}</small></td><td>${summary || "Transaksi"}<small class="finance-method">${transaction.paymentMethod}</small></td><td><b class="finance-incoming">+ ${rupiah(transaction.total)}</b></td></tr>`;
   }).join("") : `<tr><td colspan="3" class="finance-empty">Belum ada aktivitas keuangan hari ini.</td></tr>`;
-  let qris = "SVG/qris-ayam-goreng.jpeg";
+  let qris = "/qris-hafina.svg";
   try { qris = localStorage.getItem("webkasir_qris") || qris; } catch (e) {}
   document.getElementById("financeQrisImage").src = qris;
   let account = null;
@@ -462,7 +488,7 @@ function openExpenseForm() {
 function openQrisPreview(editing = false) {
   const current = document.getElementById("financeQrisImage").src;
   if (!editing) {
-    renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog finance-qris-dialog" role="dialog" aria-modal="true"><header class="owner-dialog-heading"><div><h2>QRIS toko</h2><p>Ayam Goreng Bawang Putih Bu Ningsih</p></div></header><img class="finance-qris-large" src="${current}" alt="Kode QRIS toko" /><footer class="owner-dialog-actions"><button type="button" class="owner-primary-btn" data-owner-close>Tutup</button></footer></section>`);
+    renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog finance-qris-dialog" role="dialog" aria-modal="true"><header class="owner-dialog-heading"><div><h2>QRIS toko</h2><p>Hafina</p></div></header><img class="finance-qris-large" src="${current}" alt="Kode QRIS toko" /><footer class="owner-dialog-actions"><button type="button" class="owner-primary-btn" data-owner-close>Tutup</button></footer></section>`);
     return;
   }
   renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog finance-qris-dialog" role="dialog" aria-modal="true"><header class="owner-dialog-heading"><div><h2>Ganti QRIS</h2><p>Pratinjau gambar yang akan digunakan pada pembayaran.</p></div></header><button class="finance-qris-drop" type="button" data-owner-action="browse-qris"><img id="qrisDraftPreview" src="${current}" alt="Pratinjau QRIS" /><span><b>Pilih gambar QRIS</b><small>Unggah gambar QRIS toko (PNG/JPG, maksimal 5 MB)</small></span></button><input id="qrisFileInput" type="file" accept="image/png,image/jpeg" hidden /><p class="owner-form-error" id="qrisError" role="alert"></p><footer class="owner-dialog-actions"><button type="button" class="owner-outline-btn" data-owner-close>Batal</button><button type="button" class="owner-primary-btn" data-owner-action="save-qris">Simpan</button></footer></section>`);
@@ -501,7 +527,7 @@ function renderProductForm() {
     <section class="owner-dialog product-dialog" role="dialog" aria-modal="true" aria-labelledby="productDialogTitle">
       <header class="owner-dialog-heading"><div><h2 id="productDialogTitle">Tambah produk</h2><p>Lengkapi informasi menu yang akan dijual.</p></div></header>
       <form id="productForm" novalidate>
-        <label class="owner-form-field">Nama produk<input id="draftName" required maxlength="60" placeholder="Contoh: Paket Ayam Goreng" value="${productDraft.name || ""}" /></label>
+        <label class="owner-form-field">Nama produk<input id="draftName" required maxlength="60" placeholder="Contoh: Bolu Kemojo Durian" value="${productDraft.name || ""}" /></label>
         <div class="owner-form-grid"><label class="owner-form-field">Kategori<select id="draftCategory" required><option value="">Pilih kategori</option>${["Makanan", "Minuman", "Tambahan"].map((category) => `<option ${productDraft.category === category ? "selected" : ""}>${category}</option>`).join("")}</select></label><label class="owner-form-field">Harga<div class="owner-price-input"><span>Rp</span><input id="draftPrice" type="number" min="1" required placeholder="0" value="${productDraft.price || ""}" /></div></label></div>
         <label class="owner-form-field">Deskripsi<textarea id="draftDescription" rows="3" maxlength="120" placeholder="Tulis keterangan produk...">${productDraft.description || ""}</textarea></label>
         <div class="owner-form-field">Foto produk${imagePanel}<input id="productPhotoInput" type="file" accept="image/png,image/jpeg" hidden /><p class="owner-form-error" id="productFormError" role="alert"></p></div>

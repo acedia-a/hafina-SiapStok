@@ -47,7 +47,7 @@ def test_stock_reconciliation_flags_chicken_only(tmp_settings):
         missing = reconciliation.reconcile_stock(conn, "2026-06-01")
 
     assert res["ada_hitung_stok"] is True
-    assert res["jumlah_bahan"] == 7
+    assert res["jumlah_bahan"] == 18
     assert res["jumlah_selisih"] == 1
     selisih_ids = [it["ingredient_id"] for it in res["items"] if it["status"] == "selisih"]
     assert selisih_ids == ["I01"]
@@ -65,8 +65,8 @@ def test_inventory_forecast_and_restock(tmp_settings):
         rs = restock.calculate_restock(conn, "2026-06-15", safety_pct=15.0, days=1)
 
     low_ids = {it["ingredient_id"] for it in inv["items"] if it["status"] == "menipis"}
-    assert {"I01", "I02", "I03", "I05", "I06"} <= low_ids
-    assert "I04" not in low_ids and "I07" not in low_ids
+    assert {"I01", "I02", "I05", "I07", "I08", "I11", "I12", "I13", "I14", "I17", "I18"} <= low_ids
+    assert "I03" not in low_ids and "I04" not in low_ids and "I09" not in low_ids and "I15" not in low_ids
 
     assert fc["metode"] == "regression"
     assert fc["total_prediksi_porsi"] > 0

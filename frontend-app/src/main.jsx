@@ -10,28 +10,19 @@ function Sidebar() {
   return (
     <>
       <aside className="sidebar" data-testid="sidebar">
-        <div className="logo" role="img" aria-label="Ayam Goreng Bawang Putih Bu Ningsih" />
-        <div className="menu-label">ADMIN</div>
+        <div className="arc-center-hub">
+          <button type="button" className="arc-close-btn" id="sbHide" aria-label="Tutup sidebar" data-testid="sidebar-hide-button">&times;</button>
+        </div>
         <nav className="nav" aria-label="Navigasi utama">
           <a href="#akun" className="active" data-testid="nav-admin" aria-current="page">
             <Icon><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 8v6M14 11h6" /></Icon>
             Manajemen akun
           </a>
-        </nav>
-        <div className="sb-bottom">
-          <button className="sb-hide" id="sbHide" type="button" data-testid="sidebar-hide-button">
-            <Icon><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9 4v16M15 9l-3 3 3 3" /></Icon>
-            Sembunyikan sidebar
-          </button>
-          <button className="sb-logout" id="sbLogout" type="button" data-testid="sidebar-logout-button">
+          <a href="#keluar" className="nav-item--logout" id="sbLogout" data-testid="sidebar-logout-button">
             <Icon><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></Icon>
             Keluar
-          </button>
-          <div className="user-card" id="userCard" data-testid="user-card">
-            <span className="avatar" id="userAvatar">AD</span>
-            <span><b id="userName">Admin</b><small>Admin</small></span>
-          </div>
-        </div>
+          </a>
+        </nav>
       </aside>
       <div className="backdrop" id="backdrop" />
     </>
@@ -144,9 +135,6 @@ function AdminApp() {
       <Sidebar />
       <div className="main">
         <header className="topbar">
-          <button className="sb-open" id="sbOpen" type="button" aria-label="Tampilkan sidebar" data-testid="sidebar-open-button">
-            <Icon><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
-          </button>
           <div className="date-pill">
             <Icon><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></Icon>
             <span id="todayDate">1 Desember 2026</span>

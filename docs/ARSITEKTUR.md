@@ -46,7 +46,7 @@ Semua aksi yang mengubah kondisi finansial atau berkomunikasi dengan pihak ekste
 
 ```mermaid
 sequenceDiagram
-    actor Owner as Pemilik (Mbak Rara)
+    actor Owner as Pemilik
     participant UI as Frontend React
     participant API as FastAPI + AgentRunner
     participant LLM as Groq LLM / Rule Planner

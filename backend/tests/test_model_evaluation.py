@@ -19,7 +19,7 @@ from app.seed import FORECAST_MENU
 
 def _txs(n_days: int, start: date = date(2026, 12, 1)) -> list[Transaction]:
     return [
-        Transaction(transaction_id=f"T{i}", date=start + timedelta(days=i), product="Nasi Ayam Bawang",
+        Transaction(transaction_id=f"T{i}", date=start + timedelta(days=i), product="Bolu Kemojo",
                     qty=10 + i % 4, amount=150000 + (i % 4) * 15000)
         for i in range(n_days)
     ]

@@ -1,4 +1,4 @@
-/* Asisten AI SiapStok (satu halaman + jendela Agen AI mengambang + log tindakan).
+/* Asisten AI SiapStok (Anti-spam + Verifikasi Tutup Buku + Log Minimalis + Modal Penolakan Elegan).
  * Terhubung ke backend FastAPI SiapStok (port 8000) melalui proxy Vite `/ai-api`.
  */
 (function () {
@@ -10,6 +10,7 @@
   const $ = (id) => document.getElementById(id);
   const view = $("ownerAiView");
   const modal = $("aiKeyModal");
+  const actionModal = $("aiActionModal");
   const drawer = $("aiDrawer");
   if (!view || !modal) return;
 
@@ -80,6 +81,22 @@
       throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
     }
     return data;
+  }
+
+  // ---------- MODAL AKSI ELEGAN (VERIFIKASI TUTUP BUKU & PENOLAKAN) ----------
+  function openActionModal(title, bodyHtml) {
+    if (!actionModal) return;
+    $("aiActionTitle").textContent = title;
+    $("aiActionBody").innerHTML = bodyHtml;
+    actionModal.classList.add("is-open");
+    actionModal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeActionModal() {
+    if (!actionModal) return;
+    actionModal.classList.remove("is-open");
+    actionModal.setAttribute("aria-hidden", "true");
+    $("aiActionBody").innerHTML = "";
   }
 
   // ---------- STATUS & MUAT SEMUA ----------
@@ -263,6 +280,7 @@
         method: "POST",
         body: JSON.stringify(body),
       });
+      closeActionModal();
       notify(res.purchase_order ? "Pesanan disetujui dan dikirim ke pemasok!" : "Tutup buku harian resmi disetujui!");
       await refreshAll();
     } catch (e) {
@@ -270,23 +288,56 @@
     }
   }
 
-  function promptReject(id, title) {
-    const reason = window.prompt(`Alasan menolak "${title}"?`, "");
-    if (reason === null) return;
-    executeReject(id, reason.trim());
+  function promptApprove(id, kind, title) {
+    if (kind === "daily_closing") {
+      openActionModal(
+        "Verifikasi Tutup Buku Harian",
+        `<div class="ai-action-warn"><strong>Perhatian:</strong> Tutup buku harian hanya dapat dilakukan <strong>satu kali</strong> untuk hari ini. Pastikan seluruh catatan transaksi dan stok sudah Anda periksa.</div>
+         <p class="ai-action-desc">Apakah Anda yakin ingin menyetujui <strong>${esc(title)}</strong> sekarang?</p>
+         <div class="ai-action-footer">
+           <button type="button" class="owner-outline-btn" data-ai-action-close>Batal</button>
+           <button type="button" class="ai-btn" data-ai-confirm-closing="${esc(id)}">Ya, Setujui Tutup Buku</button>
+         </div>`
+      );
+      return;
+    }
+    executeApprove(id, kind);
   }
 
-  async function executeReject(id, reason) {
-    if (reason.length < 3) return notify("Mohon tuliskan alasan penolakan minimal 3 karakter.");
+  function promptReject(id, title) {
+    openActionModal(
+      "Tolak Usulan Persetujuan",
+      `<p class="ai-action-desc">Tuliskan alasan penolakan untuk <strong>${esc(title)}</strong>. Tidak ada aksi yang akan dijalankan setelah ditolak.</p>
+       <div class="ai-field" style="margin-bottom:8px;">
+         <label for="aiRejectReasonInput">Alasan Penolakan</label>
+         <textarea id="aiRejectReasonInput" class="ai-input" rows="3" placeholder="Contoh: Stok masih cukup dari pembelian pasar pagi"></textarea>
+         <div id="aiRejectErr" style="color:#b42318;font-size:12px;margin-top:4px;"></div>
+       </div>
+       <div class="ai-action-footer">
+         <button type="button" class="owner-outline-btn" data-ai-action-close>Batal</button>
+         <button type="button" class="ai-btn" data-ai-confirm-reject="${esc(id)}">Konfirmasi Tolak</button>
+       </div>`
+    );
+    setTimeout(() => $("aiRejectReasonInput")?.focus(), 100);
+  }
+
+  async function executeReject(id) {
+    const reason = ($("aiRejectReasonInput")?.value || "").trim();
+    const errEl = $("aiRejectErr");
+    if (reason.length < 3) {
+      if (errEl) errEl.textContent = "Mohon tuliskan alasan penolakan minimal 3 karakter.";
+      return;
+    }
     try {
       await api(`/api/approvals/${encodeURIComponent(id)}/reject`, {
         method: "POST",
         body: JSON.stringify({ reason }),
       });
+      closeActionModal();
       notify("Usulan berhasil ditolak.");
       await refreshAll();
     } catch (e) {
-      notify(e.message || "Gagal menolak usulan.");
+      if (errEl) errEl.textContent = e.message || "Gagal menolak usulan.";
     }
   }
 
@@ -349,7 +400,7 @@
     }
   }
 
-  // ---------- 4. LOG TINDAKAN AI ----------
+  // ---------- 4. LOG MINIMALIS (KETUK UNTUK DETAIL) ----------
   async function loadLogs() {
     const box = $("aiLogsResult");
     if (!box) return;
@@ -360,29 +411,56 @@
         box.innerHTML = '<p class="ai-sub">Belum ada riwayat tindakan AI.</p>';
         return;
       }
-      const details = await Promise.all(runs.map((r) => api(`/api/runs/${encodeURIComponent(r.id)}`)));
-      const statusMap = { completed: "Selesai", awaiting_approval: "Menunggu Persetujuan", running: "Berjalan", failed: "Gagal" };
-      box.innerHTML = details
+      const statusMap = {
+        completed: { label: "Selesai", cls: "is-done" },
+        awaiting_approval: { label: "Menunggu Persetujuan", cls: "is-wait" },
+        running: { label: "Berjalan", cls: "" },
+        failed: { label: "Gagal", cls: "" },
+      };
+      box.innerHTML = `<div class="ai-log-list">${runs
         .map((r) => {
-          const time = (r.created_at || "").replace("T", " ").slice(0, 16);
-          const plan = (r.plan || []).map((p) => `<li>${esc(p)}</li>`).join("");
-          const steps = (r.steps || [])
-            .map((st) => `<li><strong>${esc(st.title)}</strong> (${st.duration_ms || 0} ms)</li>`)
-            .join("");
+          const st = statusMap[r.status] || { label: r.status, cls: "" };
+          const timeShort = (r.created_at || "").replace("T", " ").slice(0, 16);
           return `
-            <article class="ai-log-card">
-              <div class="ai-log-head">
-                <strong>${esc(r.command)}</strong>
-                <span>${esc(time)} · ${esc(statusMap[r.status] || r.status)}</span>
-              </div>
-              ${r.summary ? `<div>${formatReadableText(r.summary)}</div>` : ""}
-              ${plan ? `<div class="ai-log-steps"><strong>Rencana Kerja:</strong><ol>${plan}</ol></div>` : ""}
-              <div class="ai-log-steps"><strong>Riwayat Aksi:</strong><ol>${steps || "<li>Selesai tanpa langkah tambahan.</li>"}</ol></div>
-            </article>`;
+            <div class="ai-log-row">
+              <button type="button" class="ai-log-trigger" data-ai-toggle-log="${esc(r.id)}">
+                <span class="ai-log-cmd">${esc(r.command)}</span>
+                <span class="ai-log-meta">
+                  <span>${esc(timeShort)}</span>
+                  <span class="ai-log-pill ${st.cls}">${esc(st.label)}</span>
+                </span>
+              </button>
+              <div class="ai-log-body" id="log-body-${esc(r.id)}" hidden>Memuat detail...</div>
+            </div>`;
         })
-        .join("");
+        .join("")}</div>`;
     } catch (e) {
       box.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  async function toggleLogRow(runId) {
+    const body = $("log-body-" + runId);
+    if (!body) return;
+    const willOpen = body.hidden;
+    body.hidden = !willOpen;
+    if (!willOpen || body.dataset.loaded === "1") return;
+    try {
+      const detail = await api(`/api/runs/${encodeURIComponent(runId)}`);
+      const planHtml = (detail.plan || []).length
+        ? `<div style="margin-top:8px;"><strong>Rencana Kerja:</strong><ol>${detail.plan.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>`
+        : "";
+      const stepsHtml = (detail.steps || [])
+        .map((st) => `<li><strong>${esc(st.title)}</strong> (${st.duration_ms || 0} ms)</li>`)
+        .join("");
+      body.innerHTML = `
+        ${detail.summary ? `<div>${formatReadableText(detail.summary)}</div>` : ""}
+        ${planHtml}
+        <div style="margin-top:8px;"><strong>Riwayat Aksi:</strong><ol>${stepsHtml || "<li>Selesai tanpa langkah tambahan.</li>"}</ol></div>
+      `;
+      body.dataset.loaded = "1";
+    } catch {
+      body.textContent = "Gagal memuat detail log.";
     }
   }
 
@@ -524,6 +602,9 @@
   $("aiAgentForm")?.addEventListener("submit", submitAgentCommand);
 
   view.addEventListener("click", async (e) => {
+    const logBtn = e.target.closest("[data-ai-toggle-log]");
+    if (logBtn) return toggleLogRow(logBtn.dataset.aiToggleLog);
+
     const quickBtn = e.target.closest("[data-ai-cmd]");
     if (quickBtn) {
       const input = $("aiCommandInput");
@@ -541,7 +622,7 @@
     }
 
     const apvBtn = e.target.closest("[data-ai-approve]");
-    if (apvBtn) return executeApprove(apvBtn.dataset.aiApprove, apvBtn.dataset.aiKind);
+    if (apvBtn) return promptApprove(apvBtn.dataset.aiApprove, apvBtn.dataset.aiKind, apvBtn.dataset.aiTitle);
 
     const rejBtn = e.target.closest("[data-ai-reject]");
     if (rejBtn) return promptReject(rejBtn.dataset.aiReject, rejBtn.dataset.aiTitle);
@@ -588,6 +669,14 @@
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest("[data-ai-close]")) closeKeyModal();
     if (e.target.closest("[data-ai-save-key]")) saveGroqKey();
+  });
+
+  actionModal?.addEventListener("click", (e) => {
+    if (e.target === actionModal || e.target.closest("[data-ai-action-close]")) return closeActionModal();
+    const confirmClosing = e.target.closest("[data-ai-confirm-closing]");
+    if (confirmClosing) return executeApprove(confirmClosing.dataset.aiConfirmClosing, "daily_closing");
+    const confirmReject = e.target.closest("[data-ai-confirm-reject]");
+    if (confirmReject) return executeReject(confirmReject.dataset.aiConfirmReject);
   });
 
   window.addEventListener("ownerviewshow", (e) => {

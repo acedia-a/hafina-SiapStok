@@ -8,6 +8,10 @@ _ISO_DATE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
 _DAYS_RE = re.compile(r"\b(\d+)\s*hari\b", re.I)
 _SAFETY_RE = re.compile(r"(?:safety|pengaman|cadangan)\s*(?:stok|stock)?\s*(\d{1,2})\s*%?", re.I)
 
+_HELP_KW = (
+    "apa saja yang bisa", "apa yang bisa kamu", "bisa bantu apa", "fitur apa",
+    "cara pakai", "bantuan", "help", "siapa kamu", "kamu bisa apa", "halo", "hai",
+)
 _ADVICE_KW = (
     "saran", "tips", "strategi", "promo", "tingkatkan", "meningkatkan",
     "pelanggan", "marketing", "pemasaran", "harga jual", "hemat", "rugi", "untung",
@@ -41,7 +45,18 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
 
     has_closing = any(kw in low for kw in _CLOSING_KW)
     has_restock = any(kw in low for kw in _RESTOCK_KW)
+    has_help = any(kw in low for kw in _HELP_KW)
     has_advice = any(kw in low for kw in _ADVICE_KW)
+
+    if has_help and not has_closing and not has_restock:
+        return {
+            "intent": "help_capabilities",
+            "target_date": target_date,
+            "days": days,
+            "safety_pct": safety_pct,
+            "steps": ["Menjelaskan kemampuan Asisten AI untuk operasional UMKM"],
+            "tool_calls": [],
+        }
 
     if has_advice and not has_closing and not has_restock:
         return {
@@ -112,12 +127,23 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
 def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
     """Ringkasan deterministik berformat rapi & mudah dipahami pemilik UMKM."""
     if not facts or (len(facts) == 1 and "create_plan" in facts):
+        plan_steps = (facts.get("create_plan") or {}).get("plan") or []
+        step_txt = " ".join(plan_steps).lower()
+        if "saran" in step_txt:
+            return (
+                "**Saran Praktis untuk Usaha UMKM Anda**\n"
+                "- **Paket Bundling Menu:** Gabungkan menu terlaris dengan minuman agar nilai belanja per pelanggan naik.\n"
+                "- **Kontrol Bahan Baku:** Cek bahan yang cepat menipis setiap sore agar tidak kehabisan saat jam ramai.\n"
+                "- **Catat Semua Transaksi Non-Tunai:** Pastikan setiap pembayaran QRIS dan transfer tercatat nominalnya.\n\n"
+                "Hubungkan **Groq API Key** (ikon `?` di atas) untuk diskusi strategi yang lebih mendalam."
+            )
         return (
-            "**Saran Praktis untuk Usaha UMKM Anda**\n"
-            "- **Paket Bundling Menu:** Gabungkan menu terlaris dengan minuman agar nilai belanja per pelanggan naik.\n"
-            "- **Kontrol Bahan Baku:** Cek bahan yang cepat menipis setiap sore agar tidak kehabisan saat jam ramai.\n"
-            "- **Catat Semua Transaksi Non-Tunai:** Pastikan setiap pembayaran QRIS dan ojol tercatat nominalnya.\n\n"
-            "Hubungkan **Groq API Key** (ikon `?` di atas) untuk diskusi strategi yang lebih mendalam."
+            "**Halo! Berikut hal yang bisa saya bantu untuk usaha Anda:**\n"
+            "- **Rekap & Tutup Buku Harian:** Menghitung total penjualan, mengecek catatan transaksi janggal, dan menyiapkan draf tutup buku.\n"
+            "- **Cek & Rekonsiliasi Stok:** Mencocokkan pemakaian bahan baku harian dengan takaran resep.\n"
+            "- **Prediksi & Rencana Belanja:** Memperkirakan kebutuhan menu besok dan menyusun draf pesanan ke pemasok.\n"
+            "- **Konsultasi UMKM:** Memberi saran promo, pengaturan stok, dan peningkatan omzet.\n\n"
+            "Cukup ketik perintah yang Anda inginkan di kolom bawah ini!"
         )
 
     lines: list[str] = ["**Ringkasan Operasional**"]
@@ -156,6 +182,10 @@ def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
             f"- **Rencana Belanja:** {rs['jumlah_bahan_perlu_pesan']} bahan dari {rs['jumlah_pemasok']} pemasok "
             f"dengan estimasi total **{rs['total_belanja_teks']}**."
         )
+
+    closing_res = facts.get("propose_daily_closing")
+    if isinstance(closing_res, dict) and closing_res.get("status") == "sudah_ditutup":
+        lines.append(f"- **Info Tutup Buku:** {closing_res.get('alasan')}")
 
     lines.append("")
     if approvals:

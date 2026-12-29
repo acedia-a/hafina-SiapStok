@@ -52,8 +52,8 @@ class Settings:
 
     # Database & Bisnis Demo
     database_path: Path = ROOT / "data" / "siapstok.db"
-    business_name: str = "Warung Ayam Bawang Mbak Rara (fiktif)"
-    owner_name: str = "Mbak Rara"
+    business_name: str = "Toko Hafina (fiktif)"
+    owner_name: str = "Pemilik Hafina"
     business_date: str = ""
     auto_reseed_daily: bool = True
 
@@ -89,8 +89,8 @@ def get_settings() -> Settings:
         llm_timeout=float(os.getenv("LLM_TIMEOUT", "30")),
         cache_dir=Path(cache_raw) if cache_raw else ROOT / "data" / "cache",
         database_path=Path(db_raw) if db_raw else ROOT / "data" / "siapstok.db",
-        business_name=os.getenv("BUSINESS_NAME", "Warung Ayam Bawang Mbak Rara (fiktif)").strip(),
-        owner_name=os.getenv("OWNER_NAME", "Mbak Rara").strip(),
+        business_name=os.getenv("BUSINESS_NAME", "Toko Hafina (fiktif)").strip(),
+        owner_name=os.getenv("OWNER_NAME", "Pemilik Hafina").strip(),
         business_date=os.getenv("BUSINESS_DATE", "").strip(),
         auto_reseed_daily=_parse_bool(os.getenv("AUTO_RESEED_DAILY"), True),
         supplier_webhook_url=os.getenv("SUPPLIER_WEBHOOK_URL", "").strip(),

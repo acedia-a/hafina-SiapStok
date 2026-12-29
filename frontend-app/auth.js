@@ -1,8 +1,8 @@
 (function () {
   const demoUsers = {
-    "pemilik@demo.com": { name: "Razan", role: "pemilik", defaultPassword: "123456" },
-    "karyawan@demo.com": { name: "Razan", role: "karyawan", defaultPassword: "123456" },
-    "admin@demo.com": { name: "Admin Web Kasir", role: "admin", defaultPassword: "123456" },
+    "pemilik@demo.com": { name: "Pemilik Hafina", role: "pemilik", defaultPassword: "123456" },
+    "karyawan@demo.com": { name: "Karyawan Hafina", role: "karyawan", defaultPassword: "123456" },
+    "admin@demo.com": { name: "Admin Hafina", role: "admin", defaultPassword: "123456" },
   };
 
   function toBase64(bytes) {

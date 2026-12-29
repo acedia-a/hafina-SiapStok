@@ -165,5 +165,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, "0.0.0.0", () => {
-  console.log(`API Web Kasir berjalan di http://0.0.0.0:${port}`);
+  console.log(`API Hafina berjalan di http://0.0.0.0:${port}`);
 });

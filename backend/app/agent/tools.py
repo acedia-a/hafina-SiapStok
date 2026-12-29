@@ -97,8 +97,34 @@ def _handle_restock(conn: sqlite3.Connection, ctx: ToolContext, args: CalculateR
 def _handle_propose_closing(
     conn: sqlite3.Connection, ctx: ToolContext, args: ProposeDailyClosingArgs
 ) -> dict:
-    """Bangun usulan tutup buku dari fakta server."""
+    """Bangun usulan tutup buku dari fakta server (Anti-spam: hanya sekali per hari bisnis)."""
     target_date = args.date or ctx.business_date
+
+    # 1. Cek apakah tanggal tersebut sudah resmi ditutup
+    already_closed = conn.execute(
+        "SELECT closed_at FROM daily_closings WHERE business_date = ?",
+        (target_date,),
+    ).fetchone()
+    if already_closed:
+        return {
+            "status": "sudah_ditutup",
+            "alasan": f"Buku harian untuk tanggal {target_date} sudah resmi ditutup pada {already_closed['closed_at']}. Tutup buku hanya dapat dilakukan satu kali per hari.",
+        }
+
+    # 2. Anti-spam: cek apakah sudah ada usulan tutup buku yang masih menunggu persetujuan
+    existing = conn.execute(
+        "SELECT id, title, summary, payload_json FROM approvals "
+        "WHERE kind = 'daily_closing' AND status = 'pending' ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    if existing:
+        return {
+            "status": "menunggu_persetujuan",
+            "approval_id": existing["id"],
+            "title": existing["title"],
+            "summary": existing["summary"],
+            "duplikat_dilewati": True,
+            "alasan": "Usulan tutup buku sudah ada di antrean Persetujuan dan menunggu keputusan Anda.",
+        }
 
     s = sales.get_sales_summary(conn, target_date)
     a = anomalies.detect_anomalies(conn, target_date)
@@ -155,8 +181,26 @@ def _handle_propose_closing(
 def _handle_propose_po(
     conn: sqlite3.Connection, ctx: ToolContext, args: ProposePurchaseOrderArgs
 ) -> dict:
-    """Bangun usulan Purchase Order dari hitungan server."""
+    """Bangun usulan Purchase Order dari hitungan server (Anti-spam: cegah PO pending ganda)."""
     sup_id = args.supplier_id.strip().upper()
+
+    # Anti-spam: cegah duplikasi PO pending untuk pemasok yang sama
+    existing_rows = conn.execute(
+        "SELECT id, title, summary, payload_json FROM approvals "
+        "WHERE kind = 'purchase_order' AND status = 'pending'"
+    ).fetchall()
+    for row in existing_rows:
+        p = db.from_json(row["payload_json"], {})
+        if str(p.get("supplier_id", "")).upper() == sup_id:
+            return {
+                "status": "menunggu_persetujuan",
+                "approval_id": row["id"],
+                "supplier_id": sup_id,
+                "title": row["title"],
+                "summary": row["summary"],
+                "duplikat_dilewati": True,
+                "alasan": "Usulan pesanan untuk pemasok ini sudah ada di antrean Persetujuan.",
+            }
 
     plan = restock.calculate_restock(
         conn, ctx.business_date, safety_pct=args.safety_pct, days=args.days

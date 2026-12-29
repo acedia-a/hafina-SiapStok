@@ -16,7 +16,7 @@ Dokumen ini disusun secara transparan untuk mendampingi **Proposal** dan **Surat
 | `backend/app/model_evaluation.py` | Diadaptasi ringan | Menghapus ketergantungan pada data mitra lama (`DEFAULT_MENU` → `FORECAST_MENU`) dan membersihkan catatan lama. |
 | `backend/app/llm/model_manager.py` | Dipakai ulang | Tetap digunakan untuk pemilihan otomatis model aktif Groq, *caching* disk, dan *cooldown* saat *rate limit*. |
 | `backend/app/llm/client.py` | Diperluas signifikan | Menambahkan metode `chat_with_tools()` untuk *OpenAI-compatible function calling* tanpa `response_format` serta merapikan `_request()`. |
-| `backend/tests/test_model_evaluation.py` | Diadaptasi ringan | Disesuaikan dengan kamus menu fiktif `FORECAST_MENU` (*Nasi Ayam Bawang*). |
+| `backend/tests/test_model_evaluation.py` | Diadaptasi ringan | Disesuaikan dengan kamus menu fiktif `FORECAST_MENU` (*Bolu Kemojo*). |
 
 ---
 
@@ -26,10 +26,10 @@ Dokumen ini disusun secara transparan untuk mendampingi **Proposal** dan **Surat
 |---|---|
 | `backend/app/config.py` | Konfigurasi *immutable* baru untuk SQLite, *webhook*, *rate limit*, *safety stock*, dan profil usaha fiktif. |
 | `backend/app/db.py` | Lapisan basis data SQLite (*WAL mode*) dengan **14 tabel baru** (master resep, transaksi, stok, jejak agen, antrean HITL, PO, tutup buku, log *webhook*, dan kotak masuk pemasok). |
-| `backend/app/seed.py` | *Seeder* 100% deterministik (`seed=2026`) untuk **Warung Ayam Bawang Mbak Rara (fiktif)** selama 60 hari beserta 4 jenis anomali terencana dan skenario rekonsiliasi stok. |
+| `backend/app/seed.py` | *Seeder* 100% deterministik (`seed=2026`) untuk **Toko Hafina (fiktif)** selama 60 hari beserta 4 jenis anomali terencana dan skenario rekonsiliasi stok. |
 | `backend/app/domain/sales.py` | Analitik penjualan harian lengkap (omzet tercatat vs estimasi, top 3 menu, kanal, metode bayar, pembanding 7 hari). |
 | `backend/app/domain/anomalies.py` | Detektor 4 kategori anomali transaksi (`missing_amount`, `price_mismatch`, `duplicate`, `qty_outlier`) dengan bahasa audit netral. |
-| `backend/app/domain/reconciliation.py` | Rekonsiliasi stok multi-bahan (7 bahan baku terhadap tabel resep) dengan toleransi ±5%. |
+| `backend/app/domain/reconciliation.py` | Rekonsiliasi stok multi-bahan (18 bahan baku terhadap tabel resep) dengan toleransi ±5%. |
 | `backend/app/domain/inventory.py` | Pemeriksaan status inventaris bahan baku (`aman` vs `menipis`). |
 | `backend/app/domain/restock.py` | Perhitungan *restock* otomatis berbasis prediksi ML + proporsi menu 14 hari + *safety stock* + pembulatan kelipatan kemasan per pemasok. |
 | `backend/app/llm/verifier.py` | Verifikator koneksi langsung ke Groq API (`/models` + uji inferensi), penyensor kunci (`gsk_••••`), serta penerapan kunci runtime & `.env` tanpa *restart*. |

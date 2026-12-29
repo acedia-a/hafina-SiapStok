@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ringkasan | Web Kasir</title>
+  <title>Ringkasan | Hafina</title>
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
   <aside class="sidebar" data-testid="sidebar">
-    <div class="logo" role="img" aria-label="Ayam Goreng Bawang Putih Bu Ningsih"></div>
-    <div class="menu-label">MENU</div>
-    <nav class="nav">
+    <div class="arc-center-hub">
+      <button type="button" class="arc-close-btn" id="sbHide" aria-label="Tutup sidebar" data-testid="sidebar-hide-button">&times;</button>
+    </div>
+    <nav class="nav" aria-label="Navigasi utama">
       <a href="#" class="active" data-testid="nav-ringkasan"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 16v-4M12 16V9M16 16v-6"/></svg>Ringkasan</a>
       <a href="#" data-testid="nav-riwayat"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</a>
       <a href="#" data-testid="nav-produk"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 10h8M8 14h8"/></svg>Produk</a>
@@ -18,21 +19,13 @@
       <a href="#" data-testid="nav-keuangan"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Keuangan</a>
       <a href="#" data-testid="nav-karyawan"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="16.5" cy="9" r="3"/><path d="M17 14c2.8.3 4.8 2.5 4.8 5.5"/></svg>Karyawan<span class="nav-notification-badge" id="adminRecoveryBadge" hidden>!</span></a>
       <a href="#" data-testid="nav-pengaturan"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 1 1-2.4 2.4L17 17.4a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 1 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 1 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 1 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 1 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9z"/></svg>Pengaturan</a>
+      <a href="#" class="nav-item--logout" id="sbLogout" data-testid="sidebar-logout-button"><svg class="i" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Keluar</a>
     </nav>
-    <div class="sb-bottom">
-      <button class="sb-hide" id="sbHide" data-testid="sidebar-hide-button"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 9l-3 3 3 3"/></svg>Sembunyikan sidebar</button>
-      <button class="sb-logout" id="sbLogout" data-testid="sidebar-logout-button"><svg class="i" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Keluar</button>
-      <div class="user-card" id="userCard" data-testid="user-card">
-        <span class="avatar" id="userAvatar">RA</span>
-        <span><b id="userName">Razan</b><small>Pemilik</small></span>
-      </div>
-    </div>
   </aside>
   <div class="backdrop" id="backdrop"></div>
 
   <div class="main">
     <header class="topbar">
-      <button class="sb-open" id="sbOpen" aria-label="Tampilkan sidebar" data-testid="sidebar-open-button"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="date-pill" data-testid="today-date"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="todayDate">29 November 2026</span></div>
     </header>
 
@@ -117,7 +110,7 @@
             </div>
             <div class="attn">
               <h4>Perlu diperhatikan</h4>
-              <ul><li><span class="dot" style="background:#b8643c;width:8px;height:8px"></span>Sambal tambahan tersisa 8 porsi.</li></ul>
+              <ul id="lowStockList"></ul>
             </div>
           </div>
         </div>
@@ -166,7 +159,7 @@
       <section class="owner-panel finance-activity"><header class="owner-panel-heading"><div><h2>Aktivitas keuangan</h2><p>Transaksi hari ini</p></div></header><div class="owner-table-scroll"><table class="owner-table"><thead><tr><th>WAKTU &amp; TRANSAKSI</th><th>RINCIAN</th><th>MASUK / KELUAR</th></tr></thead><tbody id="financeRows"></tbody></table></div></section>
       <section class="owner-panel expense-activity"><header class="owner-panel-heading"><div><h2>Aktivitas Pengeluaran</h2><p>Catat pengeluaran operasional toko.</p></div><button type="button" class="owner-primary-btn" id="addExpenseButton">＋ Tambah Pengeluaran</button></header><div class="expense-summary"><span>Total pengeluaran tercatat</span><b id="expenseTotal">Rp0</b></div><div class="owner-table-scroll"><table class="owner-table"><thead><tr><th>TANGGAL</th><th>CATATAN PENGELUARAN</th><th>NOMINAL</th></tr></thead><tbody id="expenseRows"></tbody></table></div></section>
       <section class="owner-panel finance-settings"><header class="owner-panel-heading"><div><h2>Pengaturan pembayaran</h2><p>Metode pembayaran yang tersedia untuk pelanggan.</p></div></header><div class="finance-settings-grid">
-        <article class="finance-setting-card"><div class="finance-setting-heading"><div><h3>QRIS toko</h3><p>QR ini tampil pada popup pembayaran non-tunai.</p></div><span class="finance-setting-icon">▦</span></div><button class="finance-qris-preview" id="financeQrisPreview" type="button"><img id="financeQrisImage" src="SVG/qris-ayam-goreng.jpeg" alt="Kode QRIS toko" /><span><b>QRIS TOKO</b><small>Ayam Goreng Bawang Putih Bu Ningsih</small></span></button><footer><small>Tekan QRIS untuk melihat gambar.</small><button type="button" class="finance-text-btn" id="changeQris">Ganti QRIS</button></footer></article>
+        <article class="finance-setting-card"><div class="finance-setting-heading"><div><h3>QRIS toko</h3><p>QR ini tampil pada popup pembayaran non-tunai.</p></div><span class="finance-setting-icon">▦</span></div><button class="finance-qris-preview" id="financeQrisPreview" type="button"><img id="financeQrisImage" src="/qris-hafina.svg" alt="Kode QRIS toko" /><span><b>QRIS TOKO</b><small>Hafina</small></span></button><footer><small>Tekan QRIS untuk melihat gambar.</small><button type="button" class="finance-text-btn" id="changeQris">Ganti QRIS</button></footer></article>
         <article class="finance-setting-card"><div class="finance-setting-heading"><div><h3>Rekening transfer</h3><p>Informasi rekening yang muncul di popup pembayaran.</p></div><span class="finance-setting-icon">▤</span></div><div class="finance-account-preview"><span class="finance-bank-badge" id="financeBankBadge">BANK</span><span class="finance-account-number"><small>NOMOR REKENING</small><b id="financeAccountNumber">Belum ditambahkan</b></span><b class="finance-account-owner" id="financeAccountOwner">a.n. Pemilik</b></div><footer><small id="financeAccountHint">Rekening ini akan muncul di popup pembayaran.</small><button type="button" class="finance-text-btn" id="addAccount">Tambah Rekening</button></footer></article>
       </div></section>
     </main>
@@ -188,7 +181,7 @@
       <div class="owner-page-heading">
         <div>
           <h1>Asisten AI — SiapStok</h1>
-          <p>Ringkasan operasional, persetujuan otomatis (HITL), stok bahan baku, dan log tindakan AI dalam satu halaman.</p>
+          <p>Ringkasan operasional, persetujuan Pemilik (HITL), stok bahan baku, dan log tindakan AI dalam satu halaman.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="ai-btn" data-ai-action="refresh-all">Muat Ulang Semua</button>
@@ -258,11 +251,16 @@
       <!-- MULTI-WINDOW PANEL AGEN AI DI SEBELAH KANAN -->
       <aside class="ai-drawer" id="aiDrawer" aria-hidden="true">
         <header class="ai-drawer-head">
-          <div>
-            <h3>Agen AI SiapStok</h3>
-            <small>Asisten operasional &amp; strategi UMKM</small>
+          <div class="ai-drawer-title">
+            <span class="ai-drawer-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+            </span>
+            <div>
+              <h3>Agen AI SiapStok</h3>
+              <small>Asisten operasional &amp; strategi UMKM</small>
+            </div>
           </div>
-          <button type="button" class="ai-modal-close" data-ai-action="close-drawer" aria-label="Tutup jendela Agen AI">&times;</button>
+          <button type="button" class="ai-drawer-close" data-ai-action="close-drawer" aria-label="Tutup jendela Agen AI">&times;</button>
         </header>
 
         <div class="ai-drawer-body" id="aiChatStream">
@@ -327,6 +325,15 @@
         </ol>
         <p>💡 <strong>Catatan:</strong> API Key bersifat rahasia. Jangan bagikan ke orang lain.</p>
       </div>
+    </div>
+  </div>
+  <div class="ai-modal" id="aiActionModal" aria-hidden="true">
+    <div class="ai-modal-box ai-action-box" role="dialog" aria-modal="true" aria-labelledby="aiActionTitle">
+      <div class="ai-modal-head">
+        <h2 id="aiActionTitle">Konfirmasi</h2>
+        <button type="button" class="ai-modal-close" data-ai-action-close aria-label="Tutup">&times;</button>
+      </div>
+      <div id="aiActionBody"></div>
     </div>
   </div>
   <div class="toast" id="toast" data-testid="toast"></div>

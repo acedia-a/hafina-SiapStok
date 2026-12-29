@@ -3,59 +3,71 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Masuk | Web Kasir</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,700;8..60,800&display=swap" rel="stylesheet" />
+  <title>Masuk | Hafina</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="bg-circle bg-circle--tr"></div>
-  <div class="bg-circle bg-circle--bl"></div>
+  <div class="bg-pixel-decor" aria-hidden="true">
+    <span class="px-floater px-floater--1"></span>
+    <span class="px-floater px-floater--2"></span>
+    <span class="px-floater px-floater--3"></span>
+    <span class="px-floater px-floater--4"></span>
+  </div>
 
   <main class="page">
     <section class="card" data-testid="login-card">
-      <div class="card__glow"></div>
-
-      <form class="login" id="loginForm" novalidate data-testid="login-form">
-        <h1 class="login__title">Masuk ke akun anda</h1>
-        <div class="title-line"><span></span><i></i><span></span></div>
-
-        <label class="label" for="loginEmail">Email</label>
-        <div class="field">
-          <svg class="field__icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
-          <input id="loginEmail" type="email" placeholder="Masukkan Email" autocomplete="email" data-testid="login-email-input" />
+      <div class="nb-winbar" aria-hidden="true">
+        <div class="nb-winbar__dots">
+          <span class="nb-dot nb-dot--red"></span>
+          <span class="nb-dot nb-dot--gold"></span>
+          <span class="nb-dot nb-dot--green"></span>
         </div>
+        <span class="nb-winbar__title">HAFINA.EXE · KULINER &amp; OLEH-OLEH MELAYU RIAU</span>
+        <span class="nb-winbar__tag">8-BIT</span>
+      </div>
 
-        <label class="label" for="loginPassword">Kata sandi</label>
-        <div class="field">
-          <svg class="field__icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-          <input id="loginPassword" type="password" placeholder="Masukkan Password" autocomplete="current-password" data-testid="login-password-input" />
-          <button type="button" class="eye" data-target="loginPassword" aria-label="Tampilkan kata sandi" data-testid="login-password-toggle">
-            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <div class="card__grid">
+        <form class="login" id="loginForm" novalidate data-testid="login-form">
+          <h1 class="login__title">Masuk ke akun Anda</h1>
+          <p class="login__sub">Gunakan email dan kata sandi yang sudah diverifikasi.</p>
+          <div class="title-line"><span></span><i></i><span></span></div>
+
+          <label class="label" for="loginEmail">Email</label>
+          <div class="field">
+            <svg class="field__icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>
+            <input id="loginEmail" type="email" placeholder="Masukkan Email" autocomplete="email" data-testid="login-email-input" />
+          </div>
+
+          <label class="label" for="loginPassword">Kata sandi</label>
+          <div class="field">
+            <svg class="field__icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="loginPassword" type="password" placeholder="Masukkan Password" autocomplete="current-password" data-testid="login-password-input" />
+            <button type="button" class="eye" data-target="loginPassword" aria-label="Tampilkan kata sandi" data-testid="login-password-toggle">
+              <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+
+          <div class="row">
+            <label class="check">
+              <input type="checkbox" id="remember" data-testid="login-remember-checkbox" />
+              <span>Ingat saya</span>
+            </label>
+            <a href="#" class="link-bold" id="forgotLink" data-testid="login-forgot-link">Lupa kata sandi?</a>
+          </div>
+
+          <p class="error" id="loginError" data-testid="login-error"></p>
+
+          <button type="submit" class="btn-login" data-testid="login-submit-button">
+            <span>Masuk</span>
+            <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
           </button>
+
+          <p class="switch">Belum punya akun? <a href="#" id="openRegister" data-testid="open-register-link">Daftar</a></p>
+        </form>
+
+        <div class="poster" data-testid="login-poster">
+          <img src="/poster-hafina.svg" alt="Hafina, oleh-oleh dan kuliner khas Melayu Riau" />
         </div>
-
-        <div class="row">
-          <label class="check">
-            <input type="checkbox" id="remember" data-testid="login-remember-checkbox" />
-            <span>Ingat saya</span>
-          </label>
-          <a href="#" class="link-bold" id="forgotLink" data-testid="login-forgot-link">Lupa kata sandi?</a>
-        </div>
-
-        <p class="error" id="loginError" data-testid="login-error"></p>
-
-        <button type="submit" class="btn-login" data-testid="login-submit-button">
-          <span>Masuk</span>
-          <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
-        </button>
-
-        <p class="switch">Belum punya akun? <a href="#" id="openRegister" data-testid="open-register-link">Daftar</a></p>
-      </form>
-
-      <div class="poster" data-testid="login-poster">
-        <img src="https://customer-assets-wrfwihn1.emergentagent.net/job_40fb20d7-49a1-4163-a836-7f3032c12a2c/artifacts/5f7a1a4eb87efc96_poster-icon-login-capstone.png" alt="Web Kasir - Ayam Goreng Bawang Putih Bu Ningsih" />
       </div>
     </section>
   </main>
@@ -79,7 +91,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="registerTitle">
 
       <h2 class="modal__title" id="registerTitle">Buat akun baru</h2>
-      <p class="modal__sub">Isi data berikut untuk mulai menggunakan Web Kasir.</p>
+      <p class="modal__sub">Isi data berikut untuk mulai menggunakan Hafina.</p>
 
       <form id="registerForm" novalidate data-testid="register-form">
         <label class="m-label" for="regName">Nama lengkap</label>

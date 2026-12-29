@@ -21,6 +21,12 @@ const reactNames = {
   "stroke-linejoin": "strokeLinejoin",
   "fill-rule": "fillRule",
   "clip-rule": "clipRule",
+  "shape-rendering": "shapeRendering",
+  "stroke-dasharray": "strokeDasharray",
+  "text-anchor": "textAnchor",
+  "font-family": "fontFamily",
+  "font-size": "fontSize",
+  "font-weight": "fontWeight",
 };
 
 const booleanAttributes = new Set([
