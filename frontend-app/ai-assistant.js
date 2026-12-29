@@ -1,0 +1,600 @@
+/* Asisten AI SiapStok (satu halaman + jendela Agen AI mengambang + log tindakan).
+ * Terhubung ke backend FastAPI SiapStok (port 8000) melalui proxy Vite `/ai-api`.
+ */
+(function () {
+  "use strict";
+
+  const API_BASE = "/ai-api";
+  const STATUS_INTERVAL_MS = 30000;
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("ownerAiView");
+  const modal = $("aiKeyModal");
+  const drawer = $("aiDrawer");
+  if (!view || !modal) return;
+
+  const esc = (v) =>
+    String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rp = (n) => {
+    const v = Math.round(Number(n) || 0);
+    const s = Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return v < 0 ? `-Rp${s}` : `Rp${s}`;
+  };
+  const notify = (msg) => {
+    if (typeof showToast === "function") showToast(msg);
+  };
+
+  function formatReadableText(raw) {
+    const safe = esc(raw || "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    const lines = safe.split(/\r?\n/);
+    let html = "";
+    let inList = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+        continue;
+      }
+      if (/^[-•*]\s+/.test(trimmed)) {
+        if (!inList) {
+          html += "<ul>";
+          inList = true;
+        }
+        html += `<li>${trimmed.replace(/^[-•*]\s+/, "")}</li>`;
+      } else {
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+        html += `<p>${trimmed}</p>`;
+      }
+    }
+    if (inList) html += "</ul>";
+    return html || "<p>Selesai.</p>";
+  }
+
+  let pollTimer = null;
+
+  async function api(path, options = {}) {
+    let res;
+    try {
+      res = await fetch(API_BASE + path, {
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        ...options,
+      });
+    } catch {
+      throw new Error("Tidak dapat terhubung ke backend SiapStok (port 8000). Pastikan server Python sudah berjalan.");
+    }
+    const text = await res.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { raw: text };
+    }
+    if (!res.ok) {
+      const msg = data.detail || data.message || data.error || `Permintaan gagal (HTTP ${res.status})`;
+      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    }
+    return data;
+  }
+
+  // ---------- STATUS & MUAT SEMUA ----------
+  async function refreshStatus() {
+    const badge = $("aiStatusBadge");
+    const text = $("aiStatusText");
+    const pendingBadge = $("aiPendingBadge");
+    try {
+      const s = await api("/api/status");
+      if (badge && text) {
+        if (s.llm_enabled) {
+          badge.classList.add("is-on");
+          text.textContent = `Groq Terhubung (${s.key_masked || "LLM"}) · Mode LLM`;
+        } else {
+          badge.classList.remove("is-on");
+          text.textContent = "Backend SiapStok Aktif · Mode Perencana Aturan";
+        }
+      }
+      if (pendingBadge) {
+        const n = Number(s.pending_approvals || 0);
+        pendingBadge.textContent = String(n);
+        pendingBadge.style.display = n > 0 ? "inline-flex" : "none";
+      }
+    } catch {
+      if (badge && text) {
+        badge.classList.remove("is-on");
+        text.textContent = "Backend SiapStok (port 8000) Belum Terhubung";
+      }
+    }
+  }
+
+  async function refreshAll() {
+    await Promise.all([refreshStatus(), loadDashboard(), loadApprovals(), loadDataView(), loadLogs()]);
+  }
+
+  // ---------- 1. RINGKASAN & DASBOR ----------
+  async function loadDashboard() {
+    const box = $("aiDashboardResult");
+    const sub = $("aiDashSub");
+    if (!box) return;
+    try {
+      const d = await api("/api/dashboard");
+      const s = d.sales || {};
+      const fc = d.forecast || {};
+      if (sub) sub.textContent = `${d.business_name} · ${s.tanggal_teks || d.business_date}`;
+
+      const lowItems = (d.inventory?.items || []).filter((i) => i.status === "menipis");
+      const anomHtml = (d.anomalies?.preview || [])
+        .map(
+          (a) =>
+            `<div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;font-size:0.86rem;">
+              <strong>[${esc(a.tingkat).toUpperCase()}] ${esc(a.label_jenis)}</strong>
+              <div style="opacity:.85;margin-top:2px;">${esc(a.detail)}</div>
+            </div>`
+        )
+        .join("");
+
+      const lowHtml = lowItems.length
+        ? lowItems
+            .map(
+              (it) =>
+                `<tr><td><strong>${esc(it.nama)}</strong></td><td class="ai-num">${esc(it.stok_saat_ini)} ${esc(it.satuan)}</td><td class="ai-num">${esc(it.stok_minimum)} ${esc(it.satuan)}</td><td>${esc(it.nama_pemasok)}</td></tr>`
+            )
+            .join("")
+        : '<tr><td colspan="4">Semua stok bahan baku aman.</td></tr>';
+
+      box.innerHTML = `
+        <div class="ai-metrics">
+          <div class="ai-metric"><small>Omzet Estimasi Hari Ini</small><b>${esc(s.omzet_estimasi_teks || "-")}</b><small>${s.jumlah_transaksi || 0} trx · ${s.total_porsi || 0} porsi</small></div>
+          <div class="ai-metric"><small>Catatan Transaksi</small><b>${d.anomalies?.jumlah_anomali || 0} temuan</b><small>Tinggi: ${d.anomalies?.ringkasan_tingkat?.tinggi || 0} · Sedang: ${d.anomalies?.ringkasan_tingkat?.sedang || 0}</small></div>
+          <div class="ai-metric"><small>Stok Menipis</small><b>${d.inventory?.jumlah_menipis || 0} bahan</b><small>${d.reconciliation?.jumlah_selisih || 0} selisih resep · ${d.counts?.purchase_orders || 0} PO</small></div>
+          <div class="ai-metric"><small>Perkiraan Besok</small><b>${fc.total_prediksi_porsi || 0} porsi</b><small>Est. ${esc(fc.total_prediksi_omzet_teks || "-")}</small></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;">
+          <div>
+            <h3 style="margin:0 0 8px;font-size:0.95rem;">Sorotan Catatan Hari Ini</h3>
+            ${anomHtml || '<p class="ai-sub">Tidak ada kejanggalan transaksi hari ini.</p>'}
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:0.95rem;">Bahan Baku Menipis (${lowItems.length})</h3>
+            <div class="ai-scroll">
+              <table class="ai-table">
+                <thead><tr><th>Bahan</th><th class="ai-num">Stok</th><th class="ai-num">Min</th><th>Pemasok</th></tr></thead>
+                <tbody>${lowHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      box.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- 2. PERSETUJUAN (HITL) ----------
+  async function loadApprovals() {
+    const box = $("aiApprovalsResult");
+    if (!box) return;
+    try {
+      const res = await api("/api/approvals");
+      const items = res.approvals || [];
+      if (!items.length) {
+        box.innerHTML = '<p class="ai-sub">Belum ada usulan yang menunggu. Klik tombol <strong>Agen AI</strong> di pojok kanan bawah untuk mulai.</p>';
+        return;
+      }
+      box.innerHTML = items
+        .map((apv) => {
+          const isPending = apv.status === "pending";
+          const isPO = apv.kind === "purchase_order";
+          const payload = apv.edited_payload || apv.payload || {};
+          const statusText =
+            { pending: "Menunggu Keputusan", approved: "Disetujui", edited: "Disetujui (Diubah)", rejected: "Ditolak" }[apv.status] || apv.status;
+
+          const poRows = isPO
+            ? (payload.items || [])
+                .map(
+                  (it) => `
+                  <tr>
+                    <td><strong>${esc(it.nama)}</strong> <span style="opacity:.7">(${esc(it.satuan)})</span></td>
+                    <td class="ai-num">${esc(it.unit_price_teks || rp(it.unit_price))}</td>
+                    <td class="ai-num">
+                      ${
+                        isPending
+                          ? `<input type="number" min="0" step="${it.pack_size || 1}" data-po-qty="${esc(apv.id)}" data-ing-id="${esc(it.ingredient_id)}" value="${it.qty}" style="width:76px;padding:3px 6px;text-align:right;border:1px solid #cbd5e1;border-radius:6px;" />`
+                          : `<strong>${it.qty} ${esc(it.satuan)}</strong>`
+                      }
+                    </td>
+                    <td class="ai-num"><strong>${esc(it.subtotal_teks || rp(it.subtotal))}</strong></td>
+                  </tr>`
+                )
+                .join("")
+            : "";
+
+          return `
+            <div style="border:1px solid var(--line);border-left:4px solid ${isPending ? "#e0a526" : "#1f6f50"};border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                <strong>${esc(apv.title)}</strong>
+                <span style="font-size:0.78rem;padding:2px 8px;border-radius:99px;background:#f4f1ee;">${esc(statusText)}</span>
+              </div>
+              <p style="margin:0 0 8px;font-size:0.88rem;">${esc(apv.summary)}</p>
+              ${
+                isPO
+                  ? `<div class="ai-scroll" style="margin-bottom:8px;">
+                      <table class="ai-table">
+                        <thead><tr><th>Bahan</th><th class="ai-num">Harga</th><th class="ai-num">Jumlah</th><th class="ai-num">Subtotal</th></tr></thead>
+                        <tbody>${poRows}</tbody>
+                      </table>
+                    </div>`
+                  : ""
+              }
+              ${
+                isPending
+                  ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
+                      <input type="text" id="note-${esc(apv.id)}" class="ai-input" style="flex:1;min-width:180px;" value="${esc(payload.note || "")}" placeholder="Catatan tambahan (opsional)..." />
+                      <button type="button" class="ai-btn" data-ai-approve="${esc(apv.id)}" data-ai-kind="${esc(apv.kind)}" data-ai-title="${esc(apv.title)}">${isPO ? "Setujui & Kirim Pesanan" : "Setujui Tutup Buku"}</button>
+                      <button type="button" class="owner-outline-btn" data-ai-reject="${esc(apv.id)}" data-ai-title="${esc(apv.title)}">Tolak</button>
+                    </div>`
+                  : `<div style="font-size:0.8rem;opacity:.75;">Diputuskan: ${esc(apv.decided_at || "-")}${apv.decision_note ? ` · Catatan: "${esc(apv.decision_note)}"` : ""}</div>`
+              }
+            </div>`;
+        })
+        .join("");
+    } catch (e) {
+      box.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  async function executeApprove(id, kind) {
+    try {
+      const note = ($("note-" + id)?.value || "").trim();
+      let body = { payload: { note }, note };
+      if (kind === "purchase_order") {
+        const inputs = view.querySelectorAll(`input[data-po-qty="${id}"]`);
+        const items = Array.from(inputs).map((el) => ({
+          ingredient_id: el.dataset.ingId,
+          qty: Number(el.value || 0),
+        }));
+        body = { payload: { items, note }, note };
+      }
+      const res = await api(`/api/approvals/${encodeURIComponent(id)}/approve`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      notify(res.purchase_order ? "Pesanan disetujui dan dikirim ke pemasok!" : "Tutup buku harian resmi disetujui!");
+      await refreshAll();
+    } catch (e) {
+      notify(e.message || "Gagal menyetujui usulan.");
+    }
+  }
+
+  function promptReject(id, title) {
+    const reason = window.prompt(`Alasan menolak "${title}"?`, "");
+    if (reason === null) return;
+    executeReject(id, reason.trim());
+  }
+
+  async function executeReject(id, reason) {
+    if (reason.length < 3) return notify("Mohon tuliskan alasan penolakan minimal 3 karakter.");
+    try {
+      await api(`/api/approvals/${encodeURIComponent(id)}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      notify("Usulan berhasil ditolak.");
+      await refreshAll();
+    } catch (e) {
+      notify(e.message || "Gagal menolak usulan.");
+    }
+  }
+
+  // ---------- 3. STOK & WEBHOOK ----------
+  async function loadDataView() {
+    const box = $("aiDataResult");
+    if (!box) return;
+    try {
+      const [invRes, inboxRes] = await Promise.all([api("/api/inventory"), api("/api/mock-supplier/inbox")]);
+      const bdate = invRes.business_date;
+      const reconItems = invRes.reconciliation?.items || [];
+      const inbox = inboxRes.inbox || [];
+
+      const stockRows = reconItems
+        .map(
+          (it) => `
+          <tr>
+            <td><strong>${esc(it.nama)}</strong> (${esc(it.satuan)})</td>
+            <td class="ai-num">${it.stok_awal}</td>
+            <td class="ai-num"><input type="number" min="0" step="0.1" id="stk-${esc(it.ingredient_id)}" value="${it.stok_akhir}" style="width:72px;padding:3px 6px;text-align:right;border:1px solid #cbd5e1;border-radius:6px;" /></td>
+            <td class="ai-num">${it.selisih > 0 ? "+" + it.selisih : it.selisih} (${it.selisih_persen}%)</td>
+            <td><button type="button" class="owner-outline-btn" data-ai-save-stock="${esc(it.ingredient_id)}" data-ai-date="${esc(bdate)}">Simpan</button></td>
+          </tr>`
+        )
+        .join("");
+
+      const inboxHtml = inbox.length
+        ? inbox
+            .map((item) => {
+              const itemsText = (item.payload?.items || []).map((x) => `${x.nama} (${x.qty} ${x.satuan})`).join(", ");
+              return `
+              <div style="padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;font-size:0.86rem;background:#fcfbfa;">
+                <strong>${esc(item.supplier_name || "Pemasok")}</strong> · Total: <strong>${esc(item.payload?.total_amount_teks || "-")}</strong>
+                <div style="opacity:.85;margin-top:3px;">Daftar: ${esc(itemsText || "-")}</div>
+                ${item.payload?.note ? `<div style="opacity:.75;font-size:0.8rem;margin-top:2px;">Catatan: "${esc(item.payload.note)}"</div>` : ""}
+              </div>`;
+            })
+            .join("")
+        : '<p class="ai-sub">Belum ada pesanan yang terkirim ke pemasok.</p>';
+
+      box.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+          <div>
+            <h3 style="margin:0 0 8px;font-size:0.95rem;">Stok Fisik Harian</h3>
+            <div class="ai-scroll">
+              <table class="ai-table">
+                <thead><tr><th>Bahan</th><th class="ai-num">Awal</th><th class="ai-num">Akhir</th><th class="ai-num">Selisih</th><th>Aksi</th></tr></thead>
+                <tbody>${stockRows}</tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:0.95rem;">Pesanan Terkirim ke Pemasok (${inbox.length})</h3>
+            ${inboxHtml}
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      box.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- 4. LOG TINDAKAN AI ----------
+  async function loadLogs() {
+    const box = $("aiLogsResult");
+    if (!box) return;
+    try {
+      const res = await api("/api/runs?limit=15");
+      const runs = res.runs || [];
+      if (!runs.length) {
+        box.innerHTML = '<p class="ai-sub">Belum ada riwayat tindakan AI.</p>';
+        return;
+      }
+      const details = await Promise.all(runs.map((r) => api(`/api/runs/${encodeURIComponent(r.id)}`)));
+      const statusMap = { completed: "Selesai", awaiting_approval: "Menunggu Persetujuan", running: "Berjalan", failed: "Gagal" };
+      box.innerHTML = details
+        .map((r) => {
+          const time = (r.created_at || "").replace("T", " ").slice(0, 16);
+          const plan = (r.plan || []).map((p) => `<li>${esc(p)}</li>`).join("");
+          const steps = (r.steps || [])
+            .map((st) => `<li><strong>${esc(st.title)}</strong> (${st.duration_ms || 0} ms)</li>`)
+            .join("");
+          return `
+            <article class="ai-log-card">
+              <div class="ai-log-head">
+                <strong>${esc(r.command)}</strong>
+                <span>${esc(time)} · ${esc(statusMap[r.status] || r.status)}</span>
+              </div>
+              ${r.summary ? `<div>${formatReadableText(r.summary)}</div>` : ""}
+              ${plan ? `<div class="ai-log-steps"><strong>Rencana Kerja:</strong><ol>${plan}</ol></div>` : ""}
+              <div class="ai-log-steps"><strong>Riwayat Aksi:</strong><ol>${steps || "<li>Selesai tanpa langkah tambahan.</li>"}</ol></div>
+            </article>`;
+        })
+        .join("");
+    } catch (e) {
+      box.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- FLOATING MULTI-WINDOW AGEN AI ----------
+  function openDrawer() {
+    if (!drawer) return;
+    drawer.classList.add("is-open");
+    drawer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("ai-drawer-open");
+    setTimeout(() => $("aiCommandInput")?.focus(), 180);
+  }
+
+  function closeDrawer() {
+    if (!drawer) return;
+    drawer.classList.remove("is-open");
+    drawer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("ai-drawer-open");
+  }
+
+  function appendChat(role, html) {
+    const stream = $("aiChatStream");
+    if (!stream) return null;
+    const div = document.createElement("div");
+    div.className = `ai-msg ai-msg--${role}`;
+    div.innerHTML = html;
+    stream.appendChild(div);
+    stream.scrollTop = stream.scrollHeight;
+    return div;
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function submitAgentCommand(e) {
+    if (e) e.preventDefault();
+    const input = $("aiCommandInput");
+    const btn = $("aiRunBtn");
+    const cmd = (input?.value || "").trim();
+    if (cmd.length < 3 || btn?.disabled) return;
+
+    appendChat("user", esc(cmd));
+    input.value = "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "...";
+    }
+    const botBubble = appendChat("bot", "<em>Sedang memproses permintaan Anda...</em>");
+
+    try {
+      const created = await api("/api/runs?wait=false", {
+        method: "POST",
+        body: JSON.stringify({ command: cmd }),
+      });
+
+      stopPolling();
+      pollTimer = setInterval(async () => {
+        try {
+          const detail = await api(`/api/runs/${encodeURIComponent(created.id)}`);
+          if (detail.status !== "running") {
+            stopPolling();
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = "Kirim";
+            }
+            const pendingCount = (detail.approvals || []).filter((a) => a.status === "pending").length;
+            const ctaHtml =
+              pendingCount > 0
+                ? `<div class="ai-msg-cta"><span>Ada <strong>${pendingCount} usulan</strong> baru.</span><button type="button" class="ai-btn" style="padding:6px 12px;font-size:12px;" data-ai-scroll="aiSecApprovals">Lihat Persetujuan</button></div>`
+                : "";
+            if (botBubble) {
+              botBubble.innerHTML = detail.error
+                ? `<div class="ai-alert ai-alert--err" style="margin:0;">${esc(detail.error)}</div>`
+                : `${formatReadableText(detail.summary || "Permintaan selesai diproses.")}${ctaHtml}`;
+            }
+            const stream = $("aiChatStream");
+            if (stream) stream.scrollTop = stream.scrollHeight;
+            refreshAll();
+          }
+        } catch {
+          stopPolling();
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Kirim";
+          }
+        }
+      }, 1100);
+    } catch (err) {
+      if (botBubble) {
+        botBubble.innerHTML = `<div class="ai-alert ai-alert--err" style="margin:0;">${esc(err.message)}</div>`;
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Kirim";
+      }
+    }
+  }
+
+  // ---------- MODAL GROQ API KEY ----------
+  function openKeyModal() {
+    modal.classList.add("is-open");
+    modal.setAttribute("aria-hidden", "false");
+    const alertBox = $("aiModalAlert");
+    if (alertBox) alertBox.innerHTML = "";
+    $("aiKeyInput")?.focus();
+  }
+  function closeKeyModal() {
+    modal.classList.remove("is-open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  async function saveGroqKey() {
+    const input = $("aiKeyInput");
+    const alertBox = $("aiModalAlert");
+    const key = (input?.value || "").trim();
+    if (!key) {
+      if (alertBox) alertBox.innerHTML = '<div class="ai-alert ai-alert--err">Masukkan kunci API Groq (diawali gsk_...).</div>';
+      return;
+    }
+    if (alertBox) alertBox.innerHTML = '<div class="ai-alert">Memverifikasi koneksi ke Groq...</div>';
+    try {
+      const res = await api("/api/llm/config", {
+        method: "POST",
+        body: JSON.stringify({ api_key: key, persist_env: true, verify_first: true }),
+      });
+      if (input) input.value = "";
+      if (alertBox) alertBox.innerHTML = `<div class="ai-alert ai-alert--ok">Berhasil terhubung! (${esc(res.key_masked)}) — Mode LLM aktif.</div>`;
+      notify("Groq API Key berhasil diverifikasi & diaktifkan!");
+      await refreshStatus();
+    } catch (e) {
+      if (alertBox) alertBox.innerHTML = `<div class="ai-alert ai-alert--err">${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- EVENT WIRING ----------
+  $("aiAgentForm")?.addEventListener("submit", submitAgentCommand);
+
+  view.addEventListener("click", async (e) => {
+    const quickBtn = e.target.closest("[data-ai-cmd]");
+    if (quickBtn) {
+      const input = $("aiCommandInput");
+      if (input) {
+        input.value = quickBtn.dataset.aiCmd;
+        input.focus();
+      }
+      return;
+    }
+
+    const scrollBtn = e.target.closest("[data-ai-scroll]");
+    if (scrollBtn) {
+      $(scrollBtn.dataset.aiScroll)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+
+    const apvBtn = e.target.closest("[data-ai-approve]");
+    if (apvBtn) return executeApprove(apvBtn.dataset.aiApprove, apvBtn.dataset.aiKind);
+
+    const rejBtn = e.target.closest("[data-ai-reject]");
+    if (rejBtn) return promptReject(rejBtn.dataset.aiReject, rejBtn.dataset.aiTitle);
+
+    const stkBtn = e.target.closest("[data-ai-save-stock]");
+    if (stkBtn) {
+      const iid = stkBtn.dataset.aiSaveStock;
+      const dt = stkBtn.dataset.aiDate;
+      const val = Number($("stk-" + iid)?.value || 0);
+      try {
+        await api(`/api/stock-counts/${encodeURIComponent(dt)}/${encodeURIComponent(iid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ closing: val }),
+        });
+        notify("Stok akhir berhasil diperbarui.");
+        await refreshAll();
+      } catch (err) {
+        notify(err.message || "Gagal memperbarui stok.");
+      }
+      return;
+    }
+
+    const actionBtn = e.target.closest("[data-ai-action]");
+    if (!actionBtn) return;
+    const act = actionBtn.dataset.aiAction;
+    if (act === "open-key") openKeyModal();
+    if (act === "toggle-drawer") drawer?.classList.contains("is-open") ? closeDrawer() : openDrawer();
+    if (act === "close-drawer") closeDrawer();
+    if (act === "refresh-all") refreshAll();
+    if (act === "refresh-approvals") loadApprovals();
+    if (act === "refresh-data") loadDataView();
+    if (act === "refresh-logs") loadLogs();
+    if (act === "reset-demo") {
+      try {
+        await api("/api/demo/reset", { method: "POST" });
+        notify("Data demo berhasil direset.");
+        await refreshAll();
+      } catch (err) {
+        notify(err.message || "Gagal mereset demo.");
+      }
+    }
+  });
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal || e.target.closest("[data-ai-close]")) closeKeyModal();
+    if (e.target.closest("[data-ai-save-key]")) saveGroqKey();
+  });
+
+  window.addEventListener("ownerviewshow", (e) => {
+    if (e.detail === "ai") refreshAll();
+    else closeDrawer();
+  });
+
+  if (!view.hidden) refreshAll();
+  setInterval(refreshStatus, STATUS_INTERVAL_MS);
+})();

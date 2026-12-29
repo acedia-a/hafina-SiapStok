@@ -1,0 +1,18 @@
+# Rahasia
+.env
+.env.*
+!.env.example
+certs/
+
+# Data saat aplikasi berjalan (dibuat ulang otomatis)
+backend/data/
+frontend-app/data/
+
+# Hasil pasang dan build
+.venv/
+venv/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+*.pyc
