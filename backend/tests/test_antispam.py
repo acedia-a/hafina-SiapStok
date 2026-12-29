@@ -21,11 +21,11 @@ async def test_closing_proposal_only_once(api_client):
     pending = (await client.get("/api/approvals?status=pending")).json()["approvals"]
     assert len(pending) == 1
 
-    # Setelah disetujui, tanggal yang sama tidak bisa ditutup lagi
+    # Setelah disetujui, bulan yang sama tidak bisa ditutup lagi
     assert (await client.post(f"/api/approvals/{pending[0]['id']}/approve", json={})).status_code == 200
     again = await _run(client, "Tutup buku hari ini")
     assert again["approvals"] == []
-    assert "satu kali per hari" in again["summary"]
+    assert "hanya bisa ditutup 1 kali" in again["summary"]
 
 
 @pytest.mark.asyncio

@@ -2,6 +2,12 @@
 
 Catatan: v1 s.d. v6 direkonstruksi pada 29 Desember 2026 dari versi awal dan versi terkini proyek.
 
+## v5 · Satu perintah dan tutup buku bulanan
+
+1. **npm run dev menyalakan semuanya.** Backend AI, API kasir, dan Vite berjalan dari satu perintah dan berhenti bersama.
+2. **Halaman Tentang diperbaiki.** Isi disusun ulang: masalah, solusi, dampak, alur kerja, teknologi, dan tim.
+3. **Tutup buku akhir bulan.** Tutup buku menjadi bulanan, satu kali per bulan, dan hanya dibuka tanggal 25 s.d. 31. Audit atau restock tidak lagi ikut mengajukan tutup buku.
+
 ## v4 · Admin dilebur dan keuangan dirapikan
 
 1. **Role Admin digabung ke Pemilik.** Halaman dan PIN Admin dihapus. Verifikasi, edit, pembekuan, dan reset sandi pindah ke menu Karyawan. Akun Admin lama otomatis menjadi Pemilik.

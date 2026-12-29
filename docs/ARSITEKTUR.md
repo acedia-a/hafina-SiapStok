@@ -42,7 +42,7 @@ flowchart TD
 
 ## 2. Alur *Human-in-the-Loop (HITL)*
 
-Semua aksi yang mengubah kondisi finansial atau berkomunikasi dengan pihak eksternal (*tutup buku harian* dan *pengiriman Purchase Order*) dipisahkan secara tegas menjadi fase **usulan (*propose*)** dan fase **eksekusi (*approve*)**.
+Semua aksi yang mengubah kondisi finansial atau berkomunikasi dengan pihak eksternal (*tutup buku bulanan* dan *pengiriman Purchase Order*) dipisahkan secara tegas menjadi fase **usulan (*propose*)** dan fase **eksekusi (*approve*)**.
 
 ```mermaid
 sequenceDiagram
@@ -89,7 +89,7 @@ sequenceDiagram
 | 5 | `forecast_demand` | Tidak | Melatih dan menjalankan *Random Forest Regressor* (fallback *weighted moving average*) untuk 1–7 hari ke depan. |
 | 6 | `check_inventory` | Tidak | Mengidentifikasi bahan baku berstatus `menipis` (`stock <= min_stock`) dan `aman`. |
 | 7 | `calculate_restock` | Tidak | Menghitung `target = prediksi * (1 + safety_pct/100) + min_stock`, membulatkan ke kelipatan kemasan (`pack_size`), dan mengelompokkan per pemasok. |
-| 8 | `propose_daily_closing` | **Ya** | Menyusun draf tutup buku dari fakta server ke tabel `approvals` (`pending`). |
+| 8 | `propose_daily_closing` | **Ya** | Menyusun draf tutup buku bulanan dari fakta server ke tabel `approvals` (`pending`). |
 | 9 | `propose_purchase_order` | **Ya** | Menyusun draf PO satu pemasok dari hitungan server ke tabel `approvals` (`pending`). |
 
 ---

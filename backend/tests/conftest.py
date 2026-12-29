@@ -30,7 +30,7 @@ def tmp_settings(tmp_path: Path) -> Settings:
         database_path=tmp_path / "siapstok_test.db",
         cache_dir=tmp_path / "cache",
         env_path=tmp_path / ".env",
-        business_date="2026-06-15",
+        business_date="2026-06-26",
         auto_reseed_daily=False,
         webhook_secret="rahasia-uji-2026",
         port=8000,

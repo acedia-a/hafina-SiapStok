@@ -16,7 +16,8 @@ _ADVICE_KW = (
     "saran", "tips", "strategi", "promo", "tingkatkan", "meningkatkan",
     "pelanggan", "marketing", "pemasaran", "harga jual", "hemat", "rugi", "untung",
 )
-_CLOSING_KW = ("tutup buku", "rekap", "anomali", "rekonsiliasi", "selisih", "audit", "penjualan", "omzet")
+_CLOSING_KW = ("tutup buku", "closing", "tutup kas")
+_AUDIT_KW = ("rekap", "anomali", "rekonsiliasi", "selisih", "audit", "penjualan", "omzet")
 _RESTOCK_KW = ("restock", "belanja", "pesan", "stok", "purchase order", "po ", " po", "pemasok", "supplier", "prediksi", "besok")
 
 
@@ -44,11 +45,13 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
     safety_pct = float(safety_m.group(1)) if safety_m else float(default_safety_pct)
 
     has_closing = any(kw in low for kw in _CLOSING_KW)
-    has_restock = any(kw in low for kw in _RESTOCK_KW)
+    has_audit = any(kw in low for kw in _AUDIT_KW)
+    # Kata "stok" pada perintah audit berarti pengecekan, bukan belanja
+    has_restock = any(kw in low for kw in _RESTOCK_KW if not (has_audit and kw == "stok"))
     has_help = any(kw in low for kw in _HELP_KW)
     has_advice = any(kw in low for kw in _ADVICE_KW)
 
-    if has_help and not has_closing and not has_restock:
+    if has_help and not (has_closing or has_audit or has_restock):
         return {
             "intent": "help_capabilities",
             "target_date": target_date,
@@ -58,7 +61,7 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
             "tool_calls": [],
         }
 
-    if has_advice and not has_closing and not has_restock:
+    if has_advice and not (has_closing or has_restock or any(kw in low for kw in _AUDIT_KW[:5])):
         return {
             "intent": "umkm_advice",
             "target_date": target_date,
@@ -71,10 +74,10 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
     if has_closing and not has_restock:
         intent = "closing_only"
         steps = [
-            f"Rekap penjualan harian untuk {target_date}",
+            f"Rekap penjualan untuk periode tutup buku ({target_date})",
             "Periksa catatan transaksi yang janggal",
             "Cocokkan pemakaian stok fisik dengan takaran resep",
-            "Siapkan draf Tutup Buku Harian untuk persetujuan pemilik",
+            "Siapkan draf Tutup Buku Bulanan (1x per bulan) untuk persetujuan pemilik",
         ]
         tool_calls = [
             ("get_sales_summary", {"date": target_date}),
@@ -82,7 +85,19 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
             ("reconcile_stock", {"date": target_date}),
             ("propose_daily_closing", {"date": target_date}),
         ]
-    elif has_restock and not has_closing:
+    elif has_audit and not has_restock:
+        intent = "audit_only"
+        steps = [
+            f"Rekap penjualan untuk {target_date}",
+            "Periksa catatan transaksi yang janggal",
+            "Cocokkan pemakaian stok fisik dengan takaran resep",
+        ]
+        tool_calls = [
+            ("get_sales_summary", {"date": target_date}),
+            ("detect_transaction_anomalies", {"date": target_date}),
+            ("reconcile_stock", {"date": target_date}),
+        ]
+    elif has_restock and not has_closing and not has_audit:
         intent = "restock_only"
         steps = [
             f"Perkirakan kebutuhan menu untuk {days} hari ke depan",
@@ -102,7 +117,7 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
             "Periksa catatan transaksi dan cocokkan stok fisik dengan resep",
             f"Perkirakan permintaan {days} hari ke depan dan cek bahan menipis",
             f"Hitung rencana belanja per pemasok (stok pengaman {int(safety_pct)}%)",
-            "Siapkan draf Tutup Buku dan Pesanan Belanja untuk persetujuan pemilik",
+            "Siapkan draf pesanan belanja untuk persetujuan pemilik",
         ]
         tool_calls = [
             ("get_sales_summary", {"date": target_date}),
@@ -111,8 +126,11 @@ def plan_from_command(command: str, business_date: str, default_safety_pct: floa
             ("forecast_demand", {"days": days}),
             ("check_inventory", {}),
             ("calculate_restock", {"safety_pct": safety_pct, "days": days}),
-            ("propose_daily_closing", {"date": target_date}),
         ]
+        # Tutup buku hanya diajukan bila diminta secara eksplisit
+        if has_closing:
+            steps[-1] = "Siapkan draf Tutup Buku Bulanan dan pesanan belanja untuk persetujuan pemilik"
+            tool_calls.append(("propose_daily_closing", {"date": target_date}))
 
     return {
         "intent": intent,
@@ -139,7 +157,8 @@ def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
             )
         return (
             "**Halo! Berikut hal yang bisa saya bantu untuk usaha Anda:**\n"
-            "- **Rekap & Tutup Buku Harian:** Menghitung total penjualan, mengecek catatan transaksi janggal, dan menyiapkan draf tutup buku.\n"
+            "- **Audit Transaksi:** Menghitung total penjualan dan mengecek catatan transaksi janggal.\n"
+            "- **Tutup Buku Bulanan:** Merekap satu bulan penuh, 1 kali per bulan, dibuka tanggal 25 sampai akhir bulan.\n"
             "- **Cek & Rekonsiliasi Stok:** Mencocokkan pemakaian bahan baku harian dengan takaran resep.\n"
             "- **Prediksi & Rencana Belanja:** Memperkirakan kebutuhan menu besok dan menyusun draf pesanan ke pemasok.\n"
             "- **Konsultasi UMKM:** Memberi saran promo, pengaturan stok, dan peningkatan omzet.\n\n"
@@ -184,8 +203,10 @@ def rules_summary(facts: dict, approvals: list[dict], target_date: str) -> str:
         )
 
     closing_res = facts.get("propose_daily_closing")
-    if isinstance(closing_res, dict) and closing_res.get("status") == "sudah_ditutup":
-        lines.append(f"- **Info Tutup Buku:** {closing_res.get('alasan')}")
+    if isinstance(closing_res, dict) and closing_res.get("status") in ("sudah_ditutup", "di_luar_jadwal"):
+        lines[:0] = ["**Tutup Buku Belum Bisa Dilakukan**", f"- {closing_res.get('alasan')}", ""]
+    elif isinstance(closing_res, dict) and closing_res.get("summary"):
+        lines.append(f"- **{closing_res['title']}:** {closing_res['summary']}")
 
     lines.append("")
     if approvals:

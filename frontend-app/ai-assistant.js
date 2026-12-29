@@ -284,7 +284,7 @@
         body: JSON.stringify(body),
       });
       closeActionModal();
-      notify(res.purchase_order ? "Pesanan disetujui dan dikirim ke pemasok!" : "Tutup buku harian resmi disetujui!");
+      notify(res.purchase_order ? "Pesanan disetujui dan dikirim ke pemasok!" : "Tutup buku bulanan resmi disetujui!");
       await refreshAll();
     } catch (e) {
       notify(e.message || "Gagal menyetujui usulan.");
@@ -294,8 +294,8 @@
   function promptApprove(id, kind, title) {
     if (kind === "daily_closing") {
       openActionModal(
-        "Verifikasi Tutup Buku Harian",
-        `<div class="ai-action-warn"><strong>Perhatian:</strong> Tutup buku harian hanya dapat dilakukan <strong>satu kali</strong> untuk hari ini. Pastikan seluruh catatan transaksi dan stok sudah Anda periksa.</div>
+        "Verifikasi Tutup Buku Bulanan",
+        `<div class="ai-action-warn"><strong>Perhatian:</strong> Tutup buku merekap satu bulan penuh dan hanya dapat dilakukan <strong>1 kali per bulan</strong>. Pastikan seluruh catatan transaksi dan stok bulan ini sudah Anda periksa.</div>
          <p class="ai-action-desc">Apakah Anda yakin ingin menyetujui <strong>${esc(title)}</strong> sekarang?</p>
          <div class="ai-action-footer">
            <button type="button" class="owner-outline-btn" data-ai-action-close>Batal</button>

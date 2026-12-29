@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from typing import Any
 
 import httpx
 
 from .. import db
 from ..config import Settings
-from ..formatting import rp
+from ..formatting import BULAN, rp
 from . import webhook
 
 
@@ -273,6 +274,25 @@ async def approve(
 
         elif kind == "daily_closing":
             final_payload = dict(original)
+            bdate_str = str(final_payload.get("business_date") or "")
+            try:
+                bdate_obj = date.fromisoformat(bdate_str)
+            except ValueError:
+                raise ApprovalError(400, f"Tanggal tutup buku tidak valid: {bdate_str}")
+
+            year_month = bdate_str[:7]
+            month_label = f"{BULAN[bdate_obj.month - 1]} {bdate_obj.year}"
+            existing_month = conn.execute(
+                "SELECT business_date, closed_at FROM daily_closings "
+                "WHERE substr(business_date, 1, 7) = ? LIMIT 1",
+                (year_month,),
+            ).fetchone()
+            if existing_month:
+                raise ApprovalError(
+                    409,
+                    f"Tutup buku {month_label} sudah dilakukan. Setiap bulan hanya bisa ditutup 1 kali.",
+                )
+
             changed = False
             edited_note = note
             if edited_payload and "note" in edited_payload and edited_payload["note"] is not None:

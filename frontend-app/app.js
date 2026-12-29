@@ -492,5 +492,10 @@ function triggerViewEnter(el) {
     } else if (updatedAccount?.frozen === true) showFrozenOverlay();
     else hideFrozenOverlay();
   });
+  // Tombol pada halaman Tentang membuka menu terkait
+  document.addEventListener("click", (e) => {
+    const target = e.target.closest("[data-about-goto]")?.dataset.aboutGoto;
+    if (target) document.querySelector(`.sidebar .nav a[data-testid="${target}"]`)?.click();
+  });
   window.addEventListener("accountemailchange", (e) => { session.email = e.detail.email; });
 })();

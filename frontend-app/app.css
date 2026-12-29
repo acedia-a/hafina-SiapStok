@@ -2078,6 +2078,383 @@ body.logout-modal-open { overflow: hidden; }
   font-weight: 600;
 }
 
+/* Halaman Tentang */
+.about-lomba {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.about-lomba .about-hero {
+  background: linear-gradient(135deg, #ffea9f 0%, #ffe07d 100%);
+  border: 3px solid var(--ink, #1a1614);
+  border-radius: 16px;
+  box-shadow: 5px 5px 0 var(--ink, #1a1614);
+  padding: 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.about-hero__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.about-hero__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.about-tag--gold {
+  background: #f5c438;
+  color: var(--ink, #1a1614);
+}
+.about-tag--cream {
+  background: #fffbf0;
+  color: var(--ink, #1a1614);
+}
+.about-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  background: #fff;
+  border: 2.5px solid var(--ink, #1a1614);
+  border-radius: 999px;
+  box-shadow: 2.5px 2.5px 0 var(--ink, #1a1614);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.about-hero__content h2 {
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  line-height: 1.25;
+  margin-bottom: 8px;
+  color: var(--ink, #1a1614);
+}
+.about-hero__content p {
+  font-size: 0.96rem;
+  line-height: 1.6;
+  max-width: 78ch;
+  color: #2f2925;
+  font-weight: 500;
+}
+.about-hero__highlights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.about-mini-stat {
+  background: rgba(255, 251, 240, 0.92);
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 3px 3px 0 var(--ink, #1a1614);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.about-mini-stat strong {
+  font-size: 0.95rem;
+  color: var(--ink, #1a1614);
+}
+.about-mini-stat span {
+  font-size: 0.78rem;
+  color: var(--subtitle, #4a4644);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Grid Kartu */
+.about-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.about-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.about-lomba .about-card {
+  background: #fff;
+  border: 2.5px solid var(--ink, #1a1614);
+  border-radius: 15px;
+  box-shadow: 5px 5px 0 var(--ink, #1a1614);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.about-card--problem {
+  border-top: 6px solid #c92a3e;
+}
+.about-card--solution {
+  border-top: 6px solid #2ea05f;
+}
+.about-lomba .about-card h3 {
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: var(--ink, #1a1614);
+}
+.about-lead {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--subtitle, #4a4644);
+  font-weight: 500;
+}
+.about-pill-label {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.about-pill-label--red { background: #ffe3e6; color: #9c1b2c; }
+.about-pill-label--green { background: #d4f5df; color: #166534; }
+.about-pill-label--gold { background: #fff0b8; color: #7a5200; }
+.about-pill-label--dark { background: var(--ink, #1a1614); color: #fffbf0; }
+.about-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+.about-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  line-height: 1.52;
+  color: #2f2925;
+}
+.about-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #f5c438;
+  border: 1.5px solid var(--ink, #1a1614);
+}
+.about-impact-card p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--subtitle, #4a4644);
+}
+
+/* Header Seksi Arsitektur & Tim */
+.about-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.about-section-head h3 {
+  margin-top: 8px;
+}
+.about-section-note {
+  font-size: 0.88rem;
+  color: var(--subtitle, #4a4644);
+  font-weight: 600;
+}
+
+/* 4 Langkah Cara Kerja */
+.about-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.about-step {
+  background: #fffbf0;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 3px 3px 0 var(--ink, #1a1614);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.about-step__num {
+  align-self: flex-start;
+  padding: 2px 9px;
+  background: #f5c438;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.about-step h4 {
+  font-size: 0.95rem;
+  margin-top: 2px;
+  color: var(--ink, #1a1614);
+}
+.about-step p {
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--subtitle, #4a4644);
+}
+.about-stack-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 2px dashed rgba(26, 22, 20, 0.22);
+}
+.about-stack-badge {
+  padding: 5px 12px;
+  background: #fff6df;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink, #1a1614);
+}
+
+/* Tim Pengembang */
+.about-team-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.about-member {
+  background: #fffbf0;
+  border: 2px solid var(--ink, #1a1614);
+  border-radius: 13px;
+  padding: 16px;
+  box-shadow: 3px 3px 0 var(--ink, #1a1614);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.28s var(--ease-luxe-open), box-shadow 0.28s var(--ease-luxe-open);
+}
+.about-member:hover {
+  transform: translate(-2px, -3px);
+  box-shadow: 5px 6px 0 var(--ink, #1a1614);
+}
+.about-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2.5px solid var(--ink, #1a1614);
+  box-shadow: 2.5px 2.5px 0 var(--ink, #1a1614);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+.about-avatar--maroon { background: #c92a3e; color: #fff; }
+.about-avatar--pandan { background: #2ea05f; color: #fff; }
+.about-avatar--gold { background: #f5c438; color: #1a1614; }
+.about-avatar--ink { background: #1a1614; color: #ffea9f; }
+.about-member__info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.about-member__info h4 {
+  font-size: 0.96rem;
+  line-height: 1.3;
+  color: var(--ink, #1a1614);
+}
+.about-role-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  background: #fff;
+  border: 1.8px solid var(--ink, #1a1614);
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink, #1a1614);
+}
+.about-member__info p {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--subtitle, #4a4644);
+}
+
+/* CTA Penutup */
+.about-cta-card {
+  background: linear-gradient(135deg, #fffbf0 0%, #fff0c2 100%) !important;
+  flex-direction: row !important;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.about-cta__text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+.about-cta__text p {
+  font-size: 0.92rem;
+  line-height: 1.52;
+  color: var(--subtitle, #4a4644);
+}
+.about-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.about-cta-btn {
+  cursor: pointer;
+  padding: 12px 20px;
+  border: 2.5px solid var(--ink, #1a1614);
+  border-radius: 12px;
+  box-shadow: 3.5px 3.5px 0 var(--ink, #1a1614);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: transform 0.25s var(--ease-luxe-open), box-shadow 0.25s var(--ease-luxe-open);
+}
+.about-cta-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--ink, #1a1614);
+}
+.about-cta-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--ink, #1a1614);
+}
+.about-cta-btn--primary {
+  background: var(--maroon, #c92a3e);
+  color: #fff;
+}
+.about-cta-btn--secondary {
+  background: #fff;
+  color: var(--ink, #1a1614);
+}
+.about-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
 /* Tabel produk */
 .product-table { min-width: 900px; }
 .owner-product-name { min-width: 260px; display: flex; align-items: center; gap: 12px; white-space: normal; }

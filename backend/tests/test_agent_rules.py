@@ -107,7 +107,7 @@ async def test_closing_only_and_reset_and_stock_patch(api_client):
     assert kinds == ["daily_closing"]
 
     # Update stok akhir I01 via PATCH
-    patch_resp = await client.patch("/api/stock-counts/2026-06-15/I01", json={"closing": 25})
+    patch_resp = await client.patch("/api/stock-counts/2026-06-26/I01", json={"closing": 25})
     assert patch_resp.status_code == 200
     assert patch_resp.json()["updated"]["closing"] == 25
 
@@ -124,7 +124,7 @@ async def test_rate_limit_enforced(tmp_path):
         groq_api_key="",
         database_path=tmp_path / "rl.db",
         cache_dir=tmp_path / "cache",
-        business_date="2026-06-15",
+        business_date="2026-06-26",
         auto_reseed_daily=False,
         max_runs_per_hour=1,
         frontend_dist=tmp_path / "no_dist",

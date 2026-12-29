@@ -9,8 +9,8 @@ from typing import Any, Callable
 from pydantic import BaseModel
 
 from .. import db
-from ..domain import anomalies, inventory, reconciliation, restock, sales
-from ..formatting import rp
+from ..domain import anomalies, closing, inventory, reconciliation, restock, sales
+from ..formatting import BULAN, rp, tanggal
 from ..schemas import (
     CalculateRestockArgs,
     CreatePlanArgs,
@@ -97,64 +97,83 @@ def _handle_restock(conn: sqlite3.Connection, ctx: ToolContext, args: CalculateR
 def _handle_propose_closing(
     conn: sqlite3.Connection, ctx: ToolContext, args: ProposeDailyClosingArgs
 ) -> dict:
-    """Bangun usulan tutup buku dari fakta server (Anti-spam: hanya sekali per hari bisnis)."""
-    target_date = args.date or ctx.business_date
+    """Bangun usulan tutup buku satu bulan penuh (1x per bulan)."""
+    try:
+        start, end = closing.current_period(ctx.business_date)
+    except ValueError as e:
+        return {"status": "di_luar_jadwal", "alasan": str(e)}
+    target_date = end.isoformat()
 
-    # 1. Cek apakah tanggal tersebut sudah resmi ditutup
+    year_month = target_date[:7]
+    month_label = f"{BULAN[start.month - 1]} {start.year}"
     already_closed = conn.execute(
-        "SELECT closed_at FROM daily_closings WHERE business_date = ?",
-        (target_date,),
+        "SELECT business_date, closed_at FROM daily_closings "
+        "WHERE substr(business_date, 1, 7) = ? ORDER BY closed_at DESC LIMIT 1",
+        (year_month,),
     ).fetchone()
     if already_closed:
         return {
             "status": "sudah_ditutup",
-            "alasan": f"Buku harian untuk tanggal {target_date} sudah resmi ditutup pada {already_closed['closed_at']}. Tutup buku hanya dapat dilakukan satu kali per hari.",
+            "alasan": f"Tutup buku {month_label} sudah dilakukan. Setiap bulan hanya bisa ditutup 1 kali.",
         }
 
-    # 2. Anti-spam: cek apakah sudah ada usulan tutup buku yang masih menunggu persetujuan
-    existing = conn.execute(
+    existing_rows = conn.execute(
         "SELECT id, title, summary, payload_json FROM approvals "
-        "WHERE kind = 'daily_closing' AND status = 'pending' ORDER BY created_at DESC LIMIT 1"
-    ).fetchone()
-    if existing:
-        return {
-            "status": "menunggu_persetujuan",
-            "approval_id": existing["id"],
-            "title": existing["title"],
-            "summary": existing["summary"],
-            "duplikat_dilewati": True,
-            "alasan": "Usulan tutup buku sudah ada di antrean Persetujuan dan menunggu keputusan Anda.",
-        }
+        "WHERE kind = 'daily_closing' AND status = 'pending' ORDER BY created_at DESC"
+    ).fetchall()
+    for existing in existing_rows:
+        existing_payload = db.from_json(existing["payload_json"], {})
+        existing_month = existing_payload.get("closing_month") or str(existing_payload.get("business_date", ""))[:7]
+        if existing_month == year_month:
+            return {
+                "status": "menunggu_persetujuan",
+                "approval_id": existing["id"],
+                "title": existing["title"],
+                "summary": existing["summary"],
+                "duplikat_dilewati": True,
+                "alasan": f"Usulan tutup buku {month_label} sudah ada di antrean Persetujuan dan menunggu keputusan Anda.",
+            }
 
-    s = sales.get_sales_summary(conn, target_date)
-    a = anomalies.detect_anomalies(conn, target_date)
+    m = closing.monthly_summary(conn, start, end)
+    if m["jumlah_transaksi"] == 0:
+        return {"status": "di_luar_jadwal", "alasan": f"Tidak ada transaksi pada {month_label}."}
     r = reconciliation.reconcile_stock(conn, target_date)
+    stok_teks = (
+        f"{r['jumlah_selisih']} selisih stok" if r["ada_hitung_stok"] else "stok fisik akhir periode belum dihitung"
+    )
 
     payload = {
         "business_date": target_date,
-        "tanggal_teks": s["tanggal_teks"],
-        "total_transactions": s["jumlah_transaksi"],
-        "total_portions": s["total_porsi"],
-        "recorded_revenue": s["omzet_tercatat"],
-        "recorded_revenue_teks": s["omzet_tercatat_teks"],
-        "estimated_revenue": s["omzet_estimasi"],
-        "estimated_revenue_teks": s["omzet_estimasi_teks"],
-        "missing_amount_count": s["transaksi_nominal_kosong"],
-        "anomalies_count": a["jumlah_anomali"],
-        "anomalies_by_severity": a["ringkasan_tingkat"],
-        "anomalies_preview": a["daftar"][:6],
+        "closing_month": year_month,
+        "period_start": start.isoformat(),
+        "period_end": target_date,
+        "days_count": m["jumlah_hari"],
+        "tanggal_teks": f"{tanggal(start)} – {tanggal(end)}",
+        "total_transactions": m["jumlah_transaksi"],
+        "total_portions": m["total_porsi"],
+        "recorded_revenue": m["omzet_tercatat"],
+        "recorded_revenue_teks": m["omzet_tercatat_teks"],
+        "estimated_revenue": m["omzet_estimasi"],
+        "estimated_revenue_teks": m["omzet_estimasi_teks"],
+        "missing_amount_count": m["transaksi_nominal_kosong"],
+        "anomalies_count": m["jumlah_anomali"],
+        "anomalies_by_severity": m["ringkasan_tingkat"],
+        "anomalies_preview": m["anomali"][:6],
+        "stock_counted": r["ada_hitung_stok"],
         "stock_issues_count": r["jumlah_selisih"],
         "stock_issues": [it for it in r["items"] if it["status"] == "selisih"],
-        "top_menu": s["top_menu"],
+        "top_menu": m["top_menu"],
         "note": (args.note or "").strip(),
     }
 
+    period_days = (end - start).days + 1
+    cakupan = f" (ada transaksi di {m['jumlah_hari']} dari {period_days} hari)" if m["jumlah_hari"] < period_days else ""
     apv_id = db.new_approval_id()
-    title = f"Tutup Buku Harian ({s['tanggal_teks']})"
+    title = f"Tutup Buku Bulanan ({month_label})"
     summary = (
-        f"{s['jumlah_transaksi']} transaksi ({s['total_porsi']} porsi), "
-        f"omzet estimasi {s['omzet_estimasi_teks']} (tercatat {s['omzet_tercatat_teks']}), "
-        f"{a['jumlah_anomali']} catatan transaksi, {r['jumlah_selisih']} selisih stok."
+        f"Periode {payload['tanggal_teks']}{cakupan}: {m['jumlah_transaksi']} transaksi ({m['total_porsi']} porsi), "
+        f"omzet estimasi {m['omzet_estimasi_teks']} (tercatat {m['omzet_tercatat_teks']}), "
+        f"{m['jumlah_anomali']} catatan transaksi, {stok_teks}."
     )
 
     conn.execute(
@@ -170,10 +189,12 @@ def _handle_propose_closing(
         "kind": "daily_closing",
         "title": title,
         "summary": summary,
-        "total_transactions": s["jumlah_transaksi"],
-        "total_portions": s["total_porsi"],
-        "estimated_revenue_teks": s["omzet_estimasi_teks"],
-        "anomalies_count": a["jumlah_anomali"],
+        "total_transactions": m["jumlah_transaksi"],
+        "total_portions": m["total_porsi"],
+        "recorded_revenue": m["omzet_tercatat"],
+        "estimated_revenue": m["omzet_estimasi"],
+        "estimated_revenue_teks": m["omzet_estimasi_teks"],
+        "anomalies_count": m["jumlah_anomali"],
         "stock_issues_count": r["jumlah_selisih"],
     }
 
@@ -305,7 +326,7 @@ TOOLS: dict[str, ToolSpec] = {
     ),
     "propose_daily_closing": ToolSpec(
         name="propose_daily_closing",
-        description="Ajukan draf Tutup Buku Harian ke gerbang persetujuan pemilik (HITL). TIDAK langsung menutup buku sebelum disetujui.",
+        description="Ajukan draf Tutup Buku Bulanan ke gerbang persetujuan pemilik (HITL). Merekap satu bulan penuh, 1 kali per bulan, dan hanya dibuka tanggal 25 sampai akhir bulan. Panggil hanya bila pemilik meminta tutup buku.",
         args_model=ProposeDailyClosingArgs,
         handler=_handle_propose_closing,
         critical=True,

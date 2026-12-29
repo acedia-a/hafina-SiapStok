@@ -31,7 +31,7 @@ _TOOL_LABELS: dict[str, str] = {
     "forecast_demand": "Memprediksi permintaan (Random Forest)",
     "check_inventory": "Memeriksa posisi stok bahan baku",
     "calculate_restock": "Menghitung kebutuhan belanja per pemasok",
-    "propose_daily_closing": "Mengajukan draf Tutup Buku (HITL)",
+    "propose_daily_closing": "Mengajukan draf Tutup Buku Bulanan (HITL)",
     "propose_purchase_order": "Mengajukan draf Purchase Order (HITL)",
 }
 

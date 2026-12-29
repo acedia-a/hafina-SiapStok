@@ -1,4 +1,4 @@
-# Hafina × SiapStok (v4)
+# Hafina × SiapStok (v5)
 
 Aplikasi kasir dan agen AI operasional untuk UMKM kuliner. Agen membaca transaksi, memeriksa kejanggalan, memprediksi permintaan, lalu mengusulkan belanja bahan dan tutup buku. Pemilik yang memutuskan. Seluruh data adalah data simulasi.
 
@@ -26,19 +26,13 @@ Bila memakai Groq, salin `backend/.env.example` menjadi `backend/.env` lalu isi 
 
 ## Menjalankan
 
-Butuh dua terminal.
-
-Terminal 1, dari folder `backend` dengan `.venv` aktif:
-
-```bash
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-Terminal 2, dari folder `frontend-app`:
+Dari folder `frontend-app`:
 
 ```bash
 npm run dev
 ```
+
+Perintah ini menyalakan backend AI (8000), API kasir (3001), dan Vite (5173) sekaligus. Hentikan dengan `Ctrl+C`.
 
 Buka `http://localhost:5173`.
 
@@ -49,7 +43,7 @@ Buka `http://localhost:5173`.
 | Pemilik | `pemilik@demo.com` | `123456` |
 | Karyawan | `karyawan@demo.com` | `123456` |
 
-Contoh perintah di Asisten AI: `Siapkan restock besok`
+Contoh perintah di Asisten AI: `Lakukan tutup buku bulanan`
 
 ## Pengujian
 

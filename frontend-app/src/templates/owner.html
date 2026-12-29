@@ -280,38 +280,212 @@
           </div>
         </div>
         <div class="settings-tab-panel" data-settings-panel="about" hidden>
-          <section class="about-hero">
-            <div class="about-hero__badge">SIAPSTOK × WEB KASIR</div>
-            <div class="about-hero__row">
-              <div>
-                <h2>Toko Hafina, Oleh-Oleh Khas Melayu Riau</h2>
-                <p>Aplikasi kasir digital untuk transaksi, pencatatan pesanan, dan pengelolaan stok dengan bantuan Agen AI.</p>
+          <div class="about-lomba">
+            <section class="about-hero">
+              <div class="about-hero__top">
+                <div class="about-hero__badges">
+                  <span class="about-tag about-tag--gold">SIAPSTOK × WEB KASIR</span>
+                  <span class="about-tag about-tag--cream">MELAYU RIAU EDITION</span>
+                </div>
+                <span class="about-version-pill">VERSI 5.0</span>
               </div>
-              <span class="about-version-pill">Versi 4.0</span>
+
+              <div class="about-hero__content">
+                <h2>Toko Hafina — Digitalisasi UMKM Kuliner Khas Melayu Riau Berbasis Agentic AI</h2>
+                <p>
+                  Platform kasir digital dan asisten operasional cerdas yang membantu pelaku UMKM kuliner
+                  mencatat transaksi, memprediksi penjualan, menjaga stok bahan baku, dan mengelola keuangan
+                  secara akurat dalam tampilan yang menonjolkan identitas budaya Melayu Riau.
+                </p>
+              </div>
+
+              <div class="about-hero__highlights">
+                <div class="about-mini-stat">
+                  <strong>Menu Autentik</strong>
+                  <span>Oleh-oleh &amp; kuliner khas Pekanbaru, Riau</span>
+                </div>
+                <div class="about-mini-stat">
+                  <strong>Agentic AI + HITL</strong>
+                  <span>Keputusan kritis tetap atas izin pemilik</span>
+                </div>
+                <div class="about-mini-stat">
+                  <strong>Random Forest</strong>
+                  <span>Prediksi permintaan &amp; omzet harian</span>
+                </div>
+                <div class="about-mini-stat">
+                  <strong>100% Data Lokal</strong>
+                  <span>SQLite dan JSON, tanpa layanan data pihak ketiga</span>
+                </div>
+              </div>
+            </section>
+
+            <div class="about-grid-2">
+              <article class="about-card about-card--problem">
+                <span class="about-pill-label about-pill-label--red">01 · Masalah di Lapangan</span>
+                <h3>Tantangan Operasional UMKM Kuliner</h3>
+                <p class="about-lead">
+                  Banyak UMKM kuliner di daerah masih mengandalkan pencatatan manual dan insting semata,
+                  sehingga pertumbuhan usaha sering terhambat oleh kebocoran operasional harian.
+                </p>
+                <ul class="about-list">
+                  <li><strong>Rawan selisih kas &amp; stok:</strong> Pencatatan penjualan dan pemakaian bahan baku yang terpisah memicu selisih resep dan bahan habis mendadak.</li>
+                  <li><strong>Sulit membaca tren penjualan:</strong> Pemilik belum punya alat proyeksi permintaan, sementara jasa konsultan bisnis terlalu mahal bagi skala UMKM.</li>
+                  <li><strong>Rekap &amp; tutup buku lambat:</strong> Pengajuan belanja pemasok dan laporan akhir bulan memakan waktu dan rentan kesalahan hitung.</li>
+                </ul>
+              </article>
+
+              <article class="about-card about-card--solution">
+                <span class="about-pill-label about-pill-label--green">02 · Solusi &amp; Peran AI</span>
+                <h3>Bukan Sekadar Chatbot, Tapi Asisten Agentik</h3>
+                <p class="about-lead">
+                  Asisten AI SiapStok terhubung ke basis data operasional Toko Hafina (data simulasi) untuk
+                  memberi analisis yang dapat ditindaklanjuti dalam bahasa sehari-hari.
+                </p>
+                <ul class="about-list">
+                  <li><strong>Analisis &amp; deteksi anomali otomatis:</strong> Membaca omzet, stok bahan menipis, dan kejanggalan transaksi secara langsung dari SQLite.</li>
+                  <li><strong>Rekomendasi restok berbasis prediksi:</strong> Menyusun draf <em>Purchase Order</em> ke pemasok berdasarkan estimasi penjualan besok.</li>
+                  <li><strong>Kontrol Persetujuan Pemilik:</strong> AI tidak mengeksekusi sepihak; pemilik dapat mengubah jumlah, menyetujui, atau menolak setiap usulan restok dan tutup buku bulanan.</li>
+                </ul>
+              </article>
             </div>
-          </section>
-          <div class="about-grid">
-            <article class="about-card">
-              <h3>Profil Toko</h3>
-              <p><strong>Toko Hafina</strong> · Pekanbaru, Riau. Menyediakan kuliner dan oleh-oleh khas Melayu Riau seperti Bolu Kemojo, Ketan Talam, Pisang Kipas, Lopek Bugi, dan Roti Jala.</p>
-            </article>
-            <article class="about-card">
-              <h3>Arsitektur Sistem</h3>
-              <p>Antarmuka React dan Vite, API kasir Node.js (port <code>3001</code>), serta backend Agen AI FastAPI (port <code>8000</code>).</p>
-            </article>
-            <article class="about-card">
-              <h3>Pembaruan v4</h3>
-              <ul>
-                <li>Tugas Admin dilebur ke akun Pemilik</li>
-                <li>Aktivitas keuangan dipisah per metode pembayaran</li>
-                <li>Rincian muncul saat diagram pembayaran disentuh</li>
-                <li>Konfirmasi keluar memakai jendela aplikasi</li>
-              </ul>
-            </article>
-            <article class="about-card">
-              <h3>Penyimpanan Data</h3>
-              <p>Seluruh data tersimpan lokal: SQLite untuk Agen AI dan berkas JSON untuk kasir.</p>
-            </article>
+
+            <div class="about-grid-3">
+              <article class="about-card about-impact-card">
+                <span class="about-pill-label about-pill-label--gold">Dampak Operasional</span>
+                <h3>Hemat Waktu &amp; Minim Selisih</h3>
+                <p>
+                  Transaksi kasir (Tunai, QRIS, Transfer), pencatatan pengeluaran, dan pemantauan stok fisik
+                  terintegrasi dalam satu alur kerja tanpa input berulang.
+                </p>
+              </article>
+
+              <article class="about-card about-impact-card">
+                <span class="about-pill-label about-pill-label--gold">Misi UMKM Naik Kelas</span>
+                <h3>Analitik Kelas Usaha yang Sederhana</h3>
+                <p>
+                  Menghadirkan prediksi permintaan dan saran strategi bisnis yang mudah dipahami pelaku
+                  UMKM tanpa membutuhkan keahlian data science.
+                </p>
+              </article>
+
+              <article class="about-card about-impact-card">
+                <span class="about-pill-label about-pill-label--gold">Identitas Budaya</span>
+                <h3>Teknologi Modern, Akar Melayu Riau</h3>
+                <p>
+                  Mengangkat kuliner khas Riau (Bolu Kemojo, Ketan Talam, Pisang Kipas, Lopek Bugi, Roti Jala,
+                  Kopi Liberika) dipadukan dengan motif kain songket pucuk rebung sebagai kebanggaan lokal.
+                </p>
+              </article>
+            </div>
+
+            <section class="about-card about-arch-card">
+              <div class="about-section-head">
+                <div>
+                  <span class="about-pill-label about-pill-label--dark">03 · Cara Kerja &amp; Teknologi</span>
+                  <h3>Alur Kerja Sistem Terpadu</h3>
+                </div>
+                <p class="about-section-note">Dirancang ringan, cepat, dan aman untuk operasional kasir harian.</p>
+              </div>
+
+              <div class="about-steps">
+                <div class="about-step">
+                  <span class="about-step__num">01</span>
+                  <h4>Transaksi POS Kasir</h4>
+                  <p>Karyawan memproses pesanan dengan pilihan Tunai, QRIS, atau Transfer secara instan.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step__num">02</span>
+                  <h4>Sinkronisasi &amp; Keamanan</h4>
+                  <p>Data kasir tersimpan di berkas JSON lokal, data agen di SQLite, dan kata sandi disimpan dalam bentuk hash.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step__num">03</span>
+                  <h4>Analisis &amp; Prediksi AI</h4>
+                  <p>FastAPI, Random Forest, dan Groq LLM memantau anomali, stok menipis, serta proyeksi omzet.</p>
+                </div>
+                <div class="about-step">
+                  <span class="about-step__num">04</span>
+                  <h4>Persetujuan Pemilik</h4>
+                  <p>Pemilik meninjau dan memverifikasi usulan PO pemasok maupun tutup buku sebelum dieksekusi.</p>
+                </div>
+              </div>
+
+              <div class="about-stack-row" aria-label="Teknologi yang digunakan">
+                <span class="about-stack-badge">Vite &amp; Web POS</span>
+                <span class="about-stack-badge">FastAPI (Python)</span>
+                <span class="about-stack-badge">Groq LLM</span>
+                <span class="about-stack-badge">Random Forest Forecast</span>
+                <span class="about-stack-badge">Human-in-the-Loop (HITL)</span>
+                <span class="about-stack-badge">SQLite Local Store</span>
+                <span class="about-stack-badge">PBKDF2 SHA-256</span>
+              </div>
+            </section>
+
+            <section class="about-card about-team-card">
+              <div class="about-section-head">
+                <div>
+                  <span class="about-pill-label about-pill-label--dark">04 · Tim Pengembang</span>
+                  <h3>Di Balik Pengembangan Hafina × SiapStok</h3>
+                </div>
+                <p class="about-section-note">Kolaborasi lintas peran dari arsitektur AI, antarmuka, pengujian, hingga dokumentasi.</p>
+              </div>
+
+              <div class="about-team-grid">
+                <div class="about-member">
+                  <div class="about-avatar about-avatar--maroon" aria-hidden="true">AH</div>
+                  <div class="about-member__info">
+                    <h4>Ahmad Habibie Suzanta</h4>
+                    <span class="about-role-badge">Backend</span>
+                    <p>Arsitektur FastAPI, database SQLite, alur Agentic AI, dan verifikasi HITL.</p>
+                  </div>
+                </div>
+
+                <div class="about-member">
+                  <div class="about-avatar about-avatar--pandan" aria-hidden="true">AN</div>
+                  <div class="about-member__info">
+                    <h4>Athaya Nabil Putra Halby</h4>
+                    <span class="about-role-badge">QA &amp; Deploy</span>
+                    <p>Pengujian fungsional, validasi kualitas sistem, dan kesiapan deployment.</p>
+                  </div>
+                </div>
+
+                <div class="about-member">
+                  <div class="about-avatar about-avatar--gold" aria-hidden="true">DZ</div>
+                  <div class="about-member__info">
+                    <h4>Desfiko Nyoraa Zacky</h4>
+                    <span class="about-role-badge">Dokumentasi &amp; Aset</span>
+                    <p>Penyusunan dokumentasi teknis, desain poster, dan aset visual.</p>
+                  </div>
+                </div>
+
+                <div class="about-member">
+                  <div class="about-avatar about-avatar--ink" aria-hidden="true">MN</div>
+                  <div class="about-member__info">
+                    <h4>Muhammad Nabil Nadif</h4>
+                    <span class="about-role-badge">Frontend</span>
+                    <p>Desain UI/UX neobrutalist yang memadukan identitas Melayu Riau, animasi interaktif, dan integrasi antarmuka.</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="about-card about-cta-card">
+              <div class="about-cta__text">
+                <span class="about-pill-label about-pill-label--red">Siap Mencoba Langsung?</span>
+                <h3>Eksplorasi Dasbor &amp; Agen AI</h3>
+                <p>
+                  Buka Asisten AI untuk mencoba perintah agen, atau lihat ringkasan penjualan toko.
+                </p>
+              </div>
+              <div class="about-cta__actions">
+                <button type="button" class="about-cta-btn about-cta-btn--primary" data-about-goto="nav-ai">
+                  Tanya Asisten AI
+                </button>
+                <button type="button" class="about-cta-btn about-cta-btn--secondary" data-about-goto="nav-ringkasan">
+                  Lihat Ringkasan
+                </button>
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -357,14 +531,15 @@
     <div class="ai-drawer-body" id="aiChatStream">
       <div class="ai-chat-welcome">
         <strong>Halo! Ada yang bisa saya bantu hari ini?</strong>
-        <p>Anda bisa meminta saya menutup buku, menghitung belanja besok, mengecek stok, atau berdiskusi soal strategi usaha.</p>
+        <p>Anda bisa meminta saya mengaudit transaksi, menghitung belanja besok, mengecek stok, berdiskusi soal strategi usaha, atau menutup buku bulanan (tanggal 25 sampai akhir bulan).</p>
       </div>
     </div>
 
     <div class="ai-drawer-quick">
-      <button type="button" class="ai-quick" data-ai-cmd="Tutup buku hari ini dan siapkan restock besok">Tutup buku + Restock</button>
-      <button type="button" class="ai-quick" data-ai-cmd="Audit anomali transaksi dan tutup buku hari ini">Audit &amp; Tutup buku</button>
-      <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan warung minggu ini?">Saran tingkatkan omzet</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Audit anomali transaksi dan rekonsiliasi stok hari ini">Audit &amp; Cek Stok</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Prediksi penjualan dan siapkan rencana restock besok">Rencana Restok</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Bagaimana saran untuk meningkatkan penjualan warung minggu ini?">Saran Omzet</button>
+      <button type="button" class="ai-quick" data-ai-cmd="Lakukan tutup buku bulanan">Tutup Buku Bulanan</button>
     </div>
 
     <form class="ai-drawer-foot" id="aiAgentForm">

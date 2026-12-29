@@ -18,7 +18,7 @@ def _llm_settings(tmp_path) -> Settings:
         model_preference=("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
         database_path=tmp_path / "llm_test.db",
         cache_dir=tmp_path / "cache",
-        business_date="2026-06-15",
+        business_date="2026-06-26",
         auto_reseed_daily=False,
         frontend_dist=tmp_path / "no_dist",
     )

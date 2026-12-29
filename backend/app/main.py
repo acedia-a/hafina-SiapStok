@@ -116,7 +116,7 @@ def create_app(
                 "SELECT COUNT(*) FROM approvals WHERE status = 'pending'"
             ).fetchone()[0]
             closed = conn.execute(
-                "SELECT closed_at FROM daily_closings WHERE business_date = ?", (bdate,)
+                "SELECT closed_at FROM daily_closings WHERE substr(business_date, 1, 7) = ?", (bdate[:7],)
             ).fetchone()
         return {
             "business_name": c.business_name,
@@ -277,8 +277,8 @@ def create_app(
             po_count = conn.execute("SELECT COUNT(*) FROM purchase_orders").fetchone()[0]
             inbox_count = conn.execute("SELECT COUNT(*) FROM supplier_inbox").fetchone()[0]
             closing = conn.execute(
-                "SELECT business_date, closed_at, note FROM daily_closings WHERE business_date = ?",
-                (bdate,),
+                "SELECT business_date, closed_at, note FROM daily_closings WHERE substr(business_date, 1, 7) = ?",
+                (bdate[:7],),
             ).fetchone()
             latest_run = conn.execute(
                 "SELECT id, command, status, mode, model, summary, created_at FROM agent_runs ORDER BY created_at DESC LIMIT 1"
