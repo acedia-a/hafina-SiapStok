@@ -7,21 +7,26 @@ const bowl = `<svg viewBox="0 0 200 120"><circle cx="100" cy="62" r="40" fill="#
 
 const pxSprite = (rects) => `<svg class="px-svg px-food-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 
+const productPhotoTag = (path, alt) => `<img src="${encodeURI(path)}" alt="${alt}" />`;
+
 const MENU = [
-  { id: "bolu-kemojo", name: "Bolu Kemojo", desc: "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh", short: "Bolu pandan khas Riau", price: 25000, cat: "Makanan", img: pxSprite(`<rect x="4" y="3" width="8" height="2" fill="#1A1614"/><rect x="2" y="5" width="12" height="6" fill="#1A1614"/><rect x="4" y="11" width="8" height="2" fill="#1A1614"/><rect x="4" y="4" width="8" height="8" fill="#2EA05F"/><rect x="3" y="5" width="10" height="6" fill="#3CC476"/><rect x="6" y="6" width="4" height="4" fill="#1A1614"/><rect x="7" y="7" width="2" height="2" fill="#FFF6DF"/><rect x="4" y="6" width="1" height="1" fill="#F5C438"/><rect x="11" y="6" width="1" height="1" fill="#F5C438"/><rect x="5" y="10" width="1" height="1" fill="#F5C438"/><rect x="10" y="9" width="1" height="1" fill="#F5C438"/><rect x="7" y="4" width="2" height="1" fill="#90E6AD"/>`) },
-  { id: "pisang-kipas", name: "Pisang Kipas", desc: "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)", short: "Isi 5 pcs per porsi", price: 25000, cat: "Makanan", img: pxSprite(`<rect x="2" y="11" width="12" height="2" fill="#1A1614"/><rect x="3" y="10" width="10" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="4" height="5" fill="#D98A1C"/><rect x="4" y="4" width="2" height="6" fill="#F5C438"/><rect x="6" y="5" width="4" height="6" fill="#C97914"/><rect x="7" y="3" width="2" height="7" fill="#FFDC66"/><rect x="9" y="6" width="4" height="5" fill="#D98A1C"/><rect x="10" y="4" width="2" height="6" fill="#F5C438"/><rect x="6" y="10" width="4" height="1" fill="#7D4912"/>`) },
-  { id: "ketan-talam", name: "Ketan Talam", desc: "Ketan talam lembut lapis durian/pandan khas Melayu Riau", short: "Lapis durian/pandan", price: 45000, cat: "Makanan", img: pxSprite(`<rect x="2" y="4" width="12" height="9" fill="#1A1614"/><rect x="3" y="5" width="10" height="3" fill="#F5C438"/><rect x="4" y="5" width="4" height="1" fill="#FFF0A8"/><rect x="3" y="8" width="10" height="1" fill="#2EA05F"/><rect x="3" y="9" width="10" height="3" fill="#FFFBF0"/><rect x="4" y="10" width="2" height="1" fill="#E6D8BE"/><rect x="9" y="11" width="2" height="1" fill="#E6D8BE"/><rect x="1" y="12" width="14" height="1" fill="#1A1614"/>`) },
-  { id: "lopek-bugi", name: "Lopek Bugi", desc: "Kue ketan isi inti kelapa gula aren bungkus daun pisang", short: "Bungkus daun pisang", price: 12000, cat: "Makanan", img: pxSprite(`<rect x="7" y="2" width="2" height="2" fill="#1A1614"/><rect x="6" y="4" width="4" height="2" fill="#2EA05F"/><rect x="4" y="6" width="8" height="3" fill="#24854E"/><rect x="2" y="9" width="12" height="4" fill="#1E6B3E"/><rect x="2" y="12" width="12" height="1" fill="#1A1614"/><rect x="7" y="3" width="2" height="9" fill="#52C982"/><rect x="4" y="9" width="8" height="1" fill="#F5C438"/><rect x="6" y="10" width="4" height="1" fill="#B5653F"/>`) },
-  { id: "es-laksamana-mengamuk", name: "Es Laksamana Mengamuk", desc: "Es mangga kweni, santan gurih, sirup gula & biji selasih", short: "Mangga kweni & santan", price: 18000, cat: "Minuman", img: pxSprite(`<rect x="10" y="1" width="2" height="4" fill="#2EA05F"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="2" fill="#FFFBF0"/><rect x="5" y="7" width="6" height="6" fill="#F5B82E"/><rect x="6" y="8" width="2" height="2" fill="#FFE885"/><rect x="9" y="9" width="1" height="1" fill="#1A1614"/><rect x="6" y="11" width="1" height="1" fill="#1A1614"/><rect x="9" y="12" width="1" height="1" fill="#1A1614"/><rect x="5" y="6" width="2" height="1" fill="#BCE3FA"/>`) },
-  { id: "es-tebak", name: "Es Tebak", desc: "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM", short: "Sirup merah & tape ketan", price: 15000, cat: "Minuman", img: pxSprite(`<rect x="9" y="1" width="2" height="4" fill="#D63B4C"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="2" fill="#FFFFFF"/><rect x="5" y="7" width="6" height="6" fill="#E84D67"/><rect x="6" y="8" width="2" height="2" fill="#4A2545"/><rect x="9" y="9" width="1" height="2" fill="#FFF6DF"/><rect x="6" y="11" width="3" height="1" fill="#FFEBA8"/><rect x="5" y="7" width="6" height="1" fill="#FF9BAD"/>`) },
-  { id: "kopi-liberika-riau", name: "Kopi Liberika Riau", desc: "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)", short: "Kopi asli Meranti", price: 16000, cat: "Minuman", img: pxSprite(`<rect x="5" y="2" width="1" height="2" fill="#B8AA9E"/><rect x="8" y="1" width="1" height="3" fill="#B8AA9E"/><rect x="3" y="5" width="9" height="8" fill="#1A1614"/><rect x="12" y="6" width="2" height="5" fill="#1A1614"/><rect x="12" y="7" width="1" height="3" fill="#FFF6DF"/><rect x="4" y="6" width="7" height="6" fill="#FFFBF0"/><rect x="4" y="6" width="7" height="2" fill="#5E361E"/><rect x="5" y="6" width="3" height="1" fill="#B57B52"/><rect x="2" y="13" width="11" height="1" fill="#1A1614"/>`) },
-  { id: "es-lancang-kuning", name: "Es Lancang Kuning", desc: "Es mangga kweni segar, sirup jeruk, nata de coco & selasih", short: "Segar kuning cerah", price: 18000, cat: "Minuman", img: pxSprite(`<rect x="10" y="1" width="2" height="4" fill="#FF8E53"/><rect x="8" y="2" width="3" height="2" fill="#F5C438"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="8" fill="#F7CE46"/><rect x="5" y="5" width="6" height="2" fill="#FFF3B0"/><rect x="6" y="8" width="2" height="2" fill="#FFFFFF"/><rect x="9" y="10" width="1" height="1" fill="#FFFFFF"/><rect x="7" y="11" width="1" height="1" fill="#1A1614"/><rect x="9" y="7" width="1" height="1" fill="#1A1614"/>`) },
-  { id: "roti-jala", name: "Roti Jala", desc: "Roti jala lembut dengan Kuah Kari Ayam & Kinca Durian", short: "Kari ayam & kinca durian", price: 20000, cat: "Makanan", img: pxSprite(`<rect x="1" y="11" width="14" height="2" fill="#1A1614"/><rect x="2" y="10" width="12" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="8" height="5" fill="#F5C438"/><rect x="4" y="7" width="2" height="1" fill="#C98A1A"/><rect x="7" y="7" width="2" height="1" fill="#C98A1A"/><rect x="5" y="9" width="2" height="1" fill="#C98A1A"/><rect x="8" y="9" width="2" height="1" fill="#C98A1A"/><rect x="10" y="4" width="4" height="4" fill="#D63B4C"/><rect x="11" y="5" width="2" height="2" fill="#FF8E53"/><rect x="2" y="4" width="3" height="3" fill="#D99B26"/>`) },
-  { id: "sagu-lempeng", name: "Sagu Lempeng", desc: "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh", short: "Oleh-oleh tahan lama", price: 15000, cat: "Tambahan", img: pxSprite(`<rect x="2" y="5" width="12" height="7" fill="#1A1614"/><rect x="3" y="6" width="10" height="5" fill="#E6D2B5"/><rect x="3" y="6" width="10" height="1" fill="#FFF6DF"/><rect x="4" y="8" width="1" height="1" fill="#9E7E58"/><rect x="7" y="7" width="1" height="1" fill="#9E7E58"/><rect x="10" y="9" width="1" height="1" fill="#9E7E58"/><rect x="6" y="10" width="2" height="1" fill="#9E7E58"/><rect x="11" y="7" width="1" height="1" fill="#FFFFFF"/><rect x="5" y="9" width="1" height="1" fill="#FFFFFF"/>`) },
+  { id: "bolu-kemojo", name: "Bolu Kemojo", desc: "Kue tradisional pandan khas Riau, cocok untuk oleh-oleh", short: "Bolu pandan khas Riau", price: 25000, cat: "Makanan", photo: "/kue kemojo.jpeg", img: productPhotoTag("/kue kemojo.jpeg", "Bolu Kemojo") },
+  { id: "pisang-kipas", name: "Pisang Kipas", desc: "Pisang kepok goreng kipas renyah (isi 5 pcs per porsi)", short: "Isi 5 pcs per porsi", price: 25000, cat: "Makanan", photo: "/pisang goreng kipas.jpeg", img: productPhotoTag("/pisang goreng kipas.jpeg", "Pisang Kipas") },
+  { id: "ketan-talam", name: "Ketan Talam", desc: "Ketan talam lembut lapis durian khas Melayu Riau", short: "Lapis durian khas Riau", price: 45000, cat: "Makanan", photo: "/ketan talam durian.jpeg", img: productPhotoTag("/ketan talam durian.jpeg", "Ketan Talam") },
+  { id: "lopek-bugi", name: "Lopek Bugi", desc: "Kue ketan isi inti kelapa gula aren bungkus daun pisang", short: "Bungkus daun pisang", price: 12000, cat: "Makanan", photo: "/Lopek Bugis.jpeg", img: productPhotoTag("/Lopek Bugis.jpeg", "Lopek Bugi") },
+  { id: "es-laksamana-mengamuk", name: "Es Laksamana Mengamuk", desc: "Es mangga kweni, santan gurih, sirup gula & biji selasih", short: "Mangga kweni & santan", price: 18000, cat: "Minuman", photo: "/Es Laksamana Mengamuk.jpeg", img: productPhotoTag("/Es Laksamana Mengamuk.jpeg", "Es Laksamana Mengamuk") },
+  { id: "es-tebak", name: "Es Tebak", desc: "Es tebak, tape ketan hitam, kolang-kaling, sirup merah & SKM", short: "Sirup merah & tape ketan", price: 15000, cat: "Minuman", photo: "/es tebak.jpeg", img: productPhotoTag("/es tebak.jpeg", "Es Tebak") },
+  { id: "kopi-liberika-riau", name: "Kopi Liberika Riau", desc: "Kopi Liberika asli Meranti (panas/dingin atau kopi susu)", short: "Kopi asli Meranti", price: 16000, cat: "Minuman", photo: "/liberika kopi riau.jpeg", img: productPhotoTag("/liberika kopi riau.jpeg", "Kopi Liberika Riau") },
+  { id: "es-lancang-kuning", name: "Es Lancang Kuning", desc: "Es mangga kweni segar, sirup jeruk, nata de coco & selasih", short: "Segar kuning cerah", price: 18000, cat: "Minuman", photo: "/Es lancang kuning.jpeg", img: productPhotoTag("/Es lancang kuning.jpeg", "Es Lancang Kuning") },
+  { id: "roti-jala-kari-ayam", name: "Roti Jala Kari Ayam", desc: "Roti jala lembut khas Melayu dengan kuah kari ayam gurih", short: "Kuah kari ayam gurih", price: 20000, cat: "Makanan", photo: "/roti jala kari.jpeg", img: productPhotoTag("/roti jala kari.jpeg", "Roti Jala Kari Ayam") },
+  { id: "sagu-lempeng", name: "Sagu Lempeng", desc: "Sagu Meranti panggang dengan kelapa parut, tahan untuk oleh-oleh", short: "Oleh-oleh tahan lama", price: 15000, cat: "Tambahan", photo: "/lempeng sagu.jpeg", img: productPhotoTag("/lempeng sagu.jpeg", "Sagu Lempeng") },
+  { id: "roti-jala-kinca-durian", name: "Roti Jala Kinca Durian", desc: "Roti jala lembut dengan kuah kinca durian manis legit", short: "Kuah kinca durian legit", price: 20000, cat: "Makanan", photo: "/Roti Jala Kuah Durian.jpeg", img: productPhotoTag("/Roti Jala Kuah Durian.jpeg", "Roti Jala Kinca Durian") },
 ];
 
 function isValidProductPhoto(photo) {
-  return typeof photo === "string" && /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo);
+  if (typeof photo !== "string") return false;
+  if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(photo)) return true;
+  return /^\/(?!\/)[^\\?#]+\.(?:jpe?g|png|webp)$/i.test(photo) && !photo.includes("..");
 }
 
 function getMenuCatalog() {
@@ -49,7 +54,7 @@ function getMenuCatalog() {
       cat,
       stock,
       unit,
-      img: isValidProductPhoto(product.photo) ? `<img src="${product.photo}" alt="${product.name}" />` : existing?.img || `<span>${product.icon || "🍽️"}</span>`,
+      img: isValidProductPhoto(product.photo) ? `<img src="${product.photo.startsWith("/") ? encodeURI(product.photo) : product.photo}" alt="${product.name}" />` : existing?.img || pxSprite(`<rect x="2" y="9" width="12" height="3" fill="#1A1614"/><rect x="3" y="10" width="10" height="1" fill="#FFFBF0"/><rect x="4" y="5" width="8" height="4" fill="#E0A526"/><rect x="5" y="6" width="6" height="2" fill="#FFF3B0"/>`),
     };
   });
 }
@@ -178,7 +183,7 @@ function renderBundleShelf() {
     return `
       <article class="kasir-bundle-card">
         <div class="kasir-bundle-card__info">
-          <span class="kasir-bundle-tag">🎁 BUNDLING · HEMAT ${rupiah(saving)}</span>
+          <span class="kasir-bundle-tag">BUNDLING · HEMAT ${rupiah(saving)}</span>
           <b>${b.name}</b>
           <small>${parts.join(" + ")}</small>
         </div>
@@ -270,7 +275,7 @@ function renderCart() {
       promoBox.hidden = false;
       promoBox.innerHTML = `
         <div class="cart__promo-row"><span>Subtotal normal</span><span>${rupiah(pricing.subtotal)}</span></div>
-        ${pricing.appliedPromos.map((p) => `<div class="cart__promo-row is-saving"><span>${p.type === "bundle" ? "🎁" : "🏷️"} ${p.name}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`;
+        ${pricing.appliedPromos.map((p) => `<div class="cart__promo-row is-saving"><span>${p.name}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`;
     } else {
       promoBox.hidden = true;
       promoBox.innerHTML = "";
@@ -560,7 +565,7 @@ function openHistoryDetail(transactionId) {
   const date = window.WebKasirAuth.formatTxDate(transaction.date, cleanTime, { day: "numeric", month: "long", year: "numeric" });
   const items = (transaction.items || []).map((item) => `<div class="detail-item"><div><b>${item.name}</b><small>${item.qty} × ${rupiah(item.price)}</small></div><b>${rupiah(item.qty * item.price)}</b></div>`).join("");
   const promoLines = Number(transaction.discountTotal) > 0
-    ? `<div class="detail-cash"><span>Subtotal normal</span><b>${rupiah(transaction.subtotal || (transaction.total + transaction.discountTotal))}</b></div>${(transaction.appliedPromos || []).map((p) => `<div class="detail-cash detail-promo"><span>${p.type === "bundle" ? "🎁" : "🏷️"} ${p.name}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`
+    ? `<div class="detail-cash"><span>Subtotal normal</span><b>${rupiah(transaction.subtotal || (transaction.total + transaction.discountTotal))}</b></div>${(transaction.appliedPromos || []).map((p) => `<div class="detail-cash detail-promo"><span>${p.name}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`
     : "";
   const cash = transaction.paymentMethod === "Tunai" ? cashPaymentBreakdown(transaction) : null;
   const detailModal = document.getElementById("historyDetailModal");

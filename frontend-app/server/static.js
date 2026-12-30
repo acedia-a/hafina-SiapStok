@@ -7,6 +7,9 @@ const TYPES = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".json": "application/json; charset=utf-8",
 };
 
@@ -15,11 +18,12 @@ export async function serveStatic(distDir, pathname, response, headOnly = false)
   let relative;
   try { relative = decodeURIComponent(pathname); } catch { return false; }
   const file = resolve(distDir, `.${relative === "/" ? "/index.html" : relative}`);
-  if (!file.startsWith(distDir + sep) || !TYPES[extname(file)]) return false;
+  const ext = extname(file).toLowerCase();
+  if (!file.startsWith(distDir + sep) || !TYPES[ext]) return false;
   let content;
   try { content = await readFile(file); } catch { return false; }
   response.writeHead(200, {
-    "Content-Type": TYPES[extname(file)],
+    "Content-Type": TYPES[ext],
     // Nama berkas di /assets memuat hash isi, jadi aman disimpan lama. Sisanya selalu dicek ulang.
     "Cache-Control": relative.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
   });

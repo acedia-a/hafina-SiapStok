@@ -36,7 +36,7 @@ function renderOwnerPromos() {
   const products = loadProducts();
   const byId = new Map(products.map((p) => [String(p.id), p]));
   if (!promos.length) {
-    list.innerHTML = `<div class="promo-empty">Belum ada promo aktif. Klik <b>🏷️ + Promo Satuan</b> atau <b>🎁 + Promo Bundling</b> di atas untuk membuat promo baru.</div>`;
+    list.innerHTML = `<div class="promo-empty">Belum ada promo aktif. Klik <b>Buat Promo Satuan</b> atau <b>Buat Promo Bundling</b> di atas untuk membuat promo baru.</div>`;
     return;
   }
   list.innerHTML = promos.map((p) => {
@@ -50,7 +50,7 @@ function renderOwnerPromos() {
       return `
         <article class="promo-card ${isActive ? "" : "is-off"}">
           <div class="promo-card__top">
-            <span class="promo-badge">🏷️ Harga Satuan</span>
+            <span class="promo-badge">Harga Satuan</span>
             <span class="promo-status ${isActive ? "" : "is-off"}">${isActive ? "Aktif" : "Nonaktif"}</span>
           </div>
           <h3>${escapeEmployeeHtml(p.name)}</h3>
@@ -78,7 +78,7 @@ function renderOwnerPromos() {
     return `
       <article class="promo-card ${isActive ? "" : "is-off"}">
         <div class="promo-card__top">
-          <span class="promo-badge promo-badge--bundle">🎁 Bundling</span>
+          <span class="promo-badge promo-badge--bundle">Bundling</span>
           <span class="promo-status ${isActive ? "" : "is-off"}">${isActive ? "Aktif" : "Nonaktif"}</span>
         </div>
         <h3>${escapeEmployeeHtml(p.name)}</h3>
@@ -576,6 +576,20 @@ function renderOwnerSummary() {
 document.getElementById("rangeSelect").addEventListener("change", (e) => applyRange(e.target.value));
 predSelect.addEventListener("change", applyPrediction);
 
+const OWNER_PRODUCT_PHOTOS = {
+  "bolu kemojo": "/kue kemojo.jpeg",
+  "pisang kipas": "/pisang goreng kipas.jpeg",
+  "ketan talam": "/ketan talam durian.jpeg",
+  "lopek bugi": "/Lopek Bugis.jpeg",
+  "es laksamana mengamuk": "/Es Laksamana Mengamuk.jpeg",
+  "es tebak": "/es tebak.jpeg",
+  "kopi liberika riau": "/liberika kopi riau.jpeg",
+  "es lancang kuning": "/Es lancang kuning.jpeg",
+  "roti jala kari ayam": "/roti jala kari.jpeg",
+  "roti jala kinca durian": "/Roti Jala Kuah Durian.jpeg",
+  "sagu lempeng": "/lempeng sagu.jpeg",
+};
+
 const ownerPxSprite = (rects) => `<svg class="px-svg px-food-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 const OWNER_PRODUCT_SPRITES = {
   "bolu kemojo": ownerPxSprite(`<rect x="4" y="3" width="8" height="2" fill="#1A1614"/><rect x="2" y="5" width="12" height="6" fill="#1A1614"/><rect x="4" y="11" width="8" height="2" fill="#1A1614"/><rect x="4" y="4" width="8" height="8" fill="#2EA05F"/><rect x="3" y="5" width="10" height="6" fill="#3CC476"/><rect x="6" y="6" width="4" height="4" fill="#1A1614"/><rect x="7" y="7" width="2" height="2" fill="#FFF6DF"/><rect x="4" y="6" width="1" height="1" fill="#F5C438"/><rect x="11" y="6" width="1" height="1" fill="#F5C438"/><rect x="5" y="10" width="1" height="1" fill="#F5C438"/><rect x="10" y="9" width="1" height="1" fill="#F5C438"/><rect x="7" y="4" width="2" height="1" fill="#90E6AD"/>`),
@@ -586,17 +600,21 @@ const OWNER_PRODUCT_SPRITES = {
   "es tebak": ownerPxSprite(`<rect x="9" y="1" width="2" height="4" fill="#D63B4C"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="2" fill="#FFFFFF"/><rect x="5" y="7" width="6" height="6" fill="#E84D67"/><rect x="6" y="8" width="2" height="2" fill="#4A2545"/><rect x="9" y="9" width="1" height="2" fill="#FFF6DF"/><rect x="6" y="11" width="3" height="1" fill="#FFEBA8"/><rect x="5" y="7" width="6" height="1" fill="#FF9BAD"/>`),
   "kopi liberika riau": ownerPxSprite(`<rect x="5" y="2" width="1" height="2" fill="#B8AA9E"/><rect x="8" y="1" width="1" height="3" fill="#B8AA9E"/><rect x="3" y="5" width="9" height="8" fill="#1A1614"/><rect x="12" y="6" width="2" height="5" fill="#1A1614"/><rect x="12" y="7" width="1" height="3" fill="#FFF6DF"/><rect x="4" y="6" width="7" height="6" fill="#FFFBF0"/><rect x="4" y="6" width="7" height="2" fill="#5E361E"/><rect x="5" y="6" width="3" height="1" fill="#B57B52"/><rect x="2" y="13" width="11" height="1" fill="#1A1614"/>`),
   "es lancang kuning": ownerPxSprite(`<rect x="10" y="1" width="2" height="4" fill="#FF8E53"/><rect x="8" y="2" width="3" height="2" fill="#F5C438"/><rect x="4" y="4" width="8" height="10" fill="#1A1614"/><rect x="5" y="5" width="6" height="8" fill="#F7CE46"/><rect x="5" y="5" width="6" height="2" fill="#FFF3B0"/><rect x="6" y="8" width="2" height="2" fill="#FFFFFF"/><rect x="9" y="10" width="1" height="1" fill="#FFFFFF"/><rect x="7" y="11" width="1" height="1" fill="#1A1614"/><rect x="9" y="7" width="1" height="1" fill="#1A1614"/>`),
-  "roti jala": ownerPxSprite(`<rect x="1" y="11" width="14" height="2" fill="#1A1614"/><rect x="2" y="10" width="12" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="8" height="5" fill="#F5C438"/><rect x="4" y="7" width="2" height="1" fill="#C98A1A"/><rect x="7" y="7" width="2" height="1" fill="#C98A1A"/><rect x="5" y="9" width="2" height="1" fill="#C98A1A"/><rect x="8" y="9" width="2" height="1" fill="#C98A1A"/><rect x="10" y="4" width="4" height="4" fill="#D63B4C"/><rect x="11" y="5" width="2" height="2" fill="#FF8E53"/><rect x="2" y="4" width="3" height="3" fill="#D99B26"/>`),
+  "roti jala kari ayam": ownerPxSprite(`<rect x="1" y="11" width="14" height="2" fill="#1A1614"/><rect x="2" y="10" width="12" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="8" height="5" fill="#F5C438"/><rect x="4" y="7" width="2" height="1" fill="#C98A1A"/><rect x="7" y="7" width="2" height="1" fill="#C98A1A"/><rect x="5" y="9" width="2" height="1" fill="#C98A1A"/><rect x="8" y="9" width="2" height="1" fill="#C98A1A"/><rect x="10" y="4" width="4" height="4" fill="#D63B4C"/><rect x="11" y="5" width="2" height="2" fill="#FF8E53"/><rect x="2" y="4" width="3" height="3" fill="#D99B26"/>`),
+  "roti jala kinca durian": ownerPxSprite(`<rect x="1" y="11" width="14" height="2" fill="#1A1614"/><rect x="2" y="10" width="12" height="2" fill="#FFFBF0"/><rect x="3" y="6" width="8" height="5" fill="#F5C438"/><rect x="4" y="7" width="2" height="1" fill="#C98A1A"/><rect x="7" y="7" width="2" height="1" fill="#C98A1A"/><rect x="5" y="9" width="2" height="1" fill="#C98A1A"/><rect x="8" y="9" width="2" height="1" fill="#C98A1A"/><rect x="10" y="4" width="4" height="4" fill="#E0A526"/><rect x="11" y="5" width="2" height="2" fill="#FFF3B0"/><rect x="2" y="4" width="3" height="3" fill="#D99B26"/>`),
   "sagu lempeng": ownerPxSprite(`<rect x="2" y="5" width="12" height="7" fill="#1A1614"/><rect x="3" y="6" width="10" height="5" fill="#E6D2B5"/><rect x="3" y="6" width="10" height="1" fill="#FFF6DF"/><rect x="4" y="8" width="1" height="1" fill="#9E7E58"/><rect x="7" y="7" width="1" height="1" fill="#9E7E58"/><rect x="10" y="9" width="1" height="1" fill="#9E7E58"/><rect x="6" y="10" width="2" height="1" fill="#9E7E58"/><rect x="11" y="7" width="1" height="1" fill="#FFFFFF"/><rect x="5" y="9" width="1" height="1" fill="#FFFFFF"/>`),
 };
 
 function renderOwnerProductVisual(product) {
-  if (isValidProductPhoto(product.photo)) {
-    return `<img src="${product.photo}" alt="${escapeEmployeeHtml(product.name)}" />`;
+  const key = String(product.name || "").trim().toLowerCase();
+  const src = isValidProductPhoto(product.photo) ? product.photo : OWNER_PRODUCT_PHOTOS[key];
+  if (src) {
+    const safeSrc = src.startsWith("/") ? encodeURI(src) : src;
+    return `<img src="${escapeEmployeeHtml(safeSrc)}" alt="${escapeEmployeeHtml(product.name)}" />`;
   }
-  const sprite = OWNER_PRODUCT_SPRITES[String(product.name || "").trim().toLowerCase()];
+  const sprite = OWNER_PRODUCT_SPRITES[key];
   if (sprite) return sprite;
-  return `<span class="owner-product-emoji" aria-hidden="true">${escapeEmployeeHtml(product.icon || "🍽️")}</span>`;
+  return ownerPxSprite(`<rect x="2" y="9" width="12" height="3" fill="#1A1614"/><rect x="3" y="10" width="10" height="1" fill="#FFFBF0"/><rect x="4" y="5" width="8" height="4" fill="#E0A526"/><rect x="5" y="6" width="6" height="2" fill="#FFF3B0"/>`);
 }
 
 function loadProducts() {
@@ -618,7 +636,9 @@ let cropState = null;
 let qrisDraft = null;
 
 function isValidProductPhoto(photo) {
-  return typeof photo === "string" && /^data:image\/(?:jpeg|png|webp);base64,/i.test(photo);
+  if (typeof photo !== "string") return false;
+  if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(photo)) return true;
+  return /^\/(?!\/)[^\\?#]+\.(?:jpe?g|png|webp)$/i.test(photo) && !photo.includes("..");
 }
 
 function localDateLabel(date = window.WebKasirAuth.now()) {
@@ -835,6 +855,29 @@ function openOwnerDeleteAccountModal(email) {
   if (!account) return;
   const roleLabel = account.role === "pemilik" ? "Pemilik" : "Karyawan";
   renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog product-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle"><header class="owner-dialog-heading"><div style="display:flex;align-items:flex-start;gap:12px;"><span class="product-delete-badge" aria-hidden="true">!</span><div><h2 id="deleteAccountTitle">Hapus Akun ${roleLabel}</h2><p>Akun <b>${escapeEmployeeHtml(account.name || normalizedEmail)}</b> (${escapeEmployeeHtml(normalizedEmail)}) tidak bisa masuk lagi. Riwayat transaksi tetap tersimpan.</p></div></div></header><footer class="owner-dialog-actions"><button type="button" class="owner-outline-btn" data-owner-close>Batal</button><button type="button" class="owner-danger-btn" data-owner-account-delete-confirm="${escapeEmployeeHtml(normalizedEmail)}">Ya, Hapus Akun</button></footer></section>`);
+}
+
+function openOwnerFreezeAccountModal(email) {
+  const normalizedEmail = String(email || "").toLowerCase();
+  const currentEmail = String(ownerCurrentSession().email || "").toLowerCase();
+  if (!normalizedEmail || normalizedEmail === currentEmail) return;
+  const account = getAllManagedAccounts().find((item) => item.email.toLowerCase() === normalizedEmail);
+  if (!account || account.deleted) return;
+  const willFreeze = account.frozen !== true;
+  const activeOwners = getAllManagedAccounts().filter((acc) => acc.role === "pemilik" && acc.approved && acc.frozen !== true);
+  if (account.role === "pemilik" && willFreeze && activeOwners.length <= 1) {
+    return showToast("Pemilik terakhir tidak bisa dibekukan.");
+  }
+  const roleLabel = account.role === "pemilik" ? "Pemilik" : "Karyawan";
+  const displayName = escapeEmployeeHtml(account.name || normalizedEmail);
+  const safeEmail = escapeEmployeeHtml(normalizedEmail);
+  const title = willFreeze ? `Bekukan Akun ${roleLabel}` : `Aktifkan Akun ${roleLabel}`;
+  const desc = willFreeze
+    ? `Akun <b>${displayName}</b> (${safeEmail}) sementara tidak dapat masuk ke aplikasi sampai diaktifkan kembali. Riwayat transaksi tetap tersimpan.`
+    : `Akun <b>${displayName}</b> (${safeEmail}) akan diaktifkan kembali dan dapat masuk serta menggunakan aplikasi seperti biasa.`;
+  const btnClass = willFreeze ? "owner-danger-btn" : "owner-primary-btn";
+  const btnLabel = willFreeze ? "Ya, Bekukan Akun" : "Ya, Aktifkan Akun";
+  renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog product-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="freezeAccountTitle"><header class="owner-dialog-heading"><div style="display:flex;align-items:flex-start;gap:12px;"><span class="product-delete-badge" aria-hidden="true">!</span><div><h2 id="freezeAccountTitle">${title}</h2><p>${desc}</p></div></div></header><footer class="owner-dialog-actions"><button type="button" class="owner-outline-btn" data-owner-close>Batal</button><button type="button" class="${btnClass}" data-owner-account-freeze-confirm="${safeEmail}">${btnLabel}</button></footer></section>`);
 }
 
 function escapeEmployeeHtml(value) {
@@ -2245,7 +2288,7 @@ document.getElementById("ownerHistoryRows").addEventListener("click", (e) => {
     const date = window.WebKasirAuth.formatTxDate(transaction.date, cleanTime, { day: "numeric", month: "short", year: "numeric" });
     const itemRows = (transaction.items || []).map((item) => `<div class="owner-detail-item"><span><b>${item.name}</b><small>${item.qty} × ${rupiah(item.price)}</small></span><b>${rupiah(item.qty * item.price)}</b></div>`).join("");
     const promoRows = Number(transaction.discountTotal) > 0
-      ? `<div class="owner-detail-line"><span>Subtotal normal</span><b>${rupiah(transaction.subtotal || (transaction.total + transaction.discountTotal))}</b></div>${(transaction.appliedPromos || []).map((p) => `<div class="owner-detail-line detail-promo"><span>${p.type === "bundle" ? "🎁" : "🏷️"} ${escapeEmployeeHtml(p.name)}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`
+      ? `<div class="owner-detail-line"><span>Subtotal normal</span><b>${rupiah(transaction.subtotal || (transaction.total + transaction.discountTotal))}</b></div>${(transaction.appliedPromos || []).map((p) => `<div class="owner-detail-line detail-promo"><span>${escapeEmployeeHtml(p.name)}${p.count > 1 ? ` ×${p.count}` : ""}</span><b>−${rupiah(p.discount)}</b></div>`).join("")}`
       : "";
     const cash = transaction.paymentMethod === "Tunai" ? cashPaymentBreakdown(transaction) : null;
     renderOwnerModal(`<div class="owner-modal-backdrop" data-owner-close></div><section class="owner-dialog owner-transaction-dialog" role="dialog" aria-modal="true"><header class="owner-dialog-heading"><div><h2>Detail pesanan</h2><p>${date} · ${transaction.time}</p></div><b class="owner-transaction-id">${transaction.id}</b></header><div class="owner-detail-columns"><section><h3>RINGKASAN MENU</h3>${itemRows || "Tidak ada rincian menu."}${promoRows}<div class="owner-detail-total"><b>Total pesanan</b><b>${rupiah(transaction.total)}</b></div></section><section><h3>RINGKASAN PEMBAYARAN</h3><div class="owner-detail-line"><span>Karyawan</span><b>${transaction.employee || "Karyawan"}</b></div><div class="owner-detail-line"><span>Metode pembayaran</span><b>${transaction.paymentMethod}</b></div><div class="owner-detail-line"><span>Total dibayar</span><b>${rupiah(transaction.total)}</b></div>${cash ? `<div class="owner-detail-line"><span>Uang diterima</span><b>${rupiah(cash.received)}</b></div><div class="owner-detail-line"><span>Kembalian</span><b>${rupiah(cash.change)}</b></div>` : `<div class="owner-detail-line"><span>Status pembayaran</span><b>Diterima</b></div>`}</section></div><footer class="owner-dialog-actions"><button class="owner-primary-btn" data-owner-close type="button">Tutup</button></footer></section>`);
@@ -2763,23 +2806,7 @@ document.getElementById("employeeAccountRows").addEventListener("click", async (
   if (deleteBtn) return openOwnerDeleteAccountModal(deleteBtn.dataset.deleteOwnerAccount);
   const freezeBtn = event.target.closest("[data-owner-freeze]");
   if (!freezeBtn) return;
-  const email = freezeBtn.dataset.ownerFreeze.toLowerCase();
-  const currentEmail = String(ownerCurrentSession().email || "").toLowerCase();
-  if (email === currentEmail) return;
-  const users = ownerUsers();
-  const user = users[email];
-  if (!user || user.deleted) return;
-  const effectiveRole = user.role;
-  const activeOwners = getAllManagedAccounts().filter((acc) => acc.role === "pemilik" && acc.approved && acc.frozen !== true);
-  if (effectiveRole === "pemilik" && user.frozen !== true && activeOwners.length <= 1) {
-    return showToast("Pemilik terakhir tidak bisa dibekukan.");
-  }
-  const frozen = user.frozen !== true;
-  const updated = { ...user, role: effectiveRole, approved: true, frozen };
-  users[email] = updated;
-  localStorage.setItem("webkasir_users", JSON.stringify(users));
-  renderOwnerEmployees();
-  showToast(frozen ? `Akun ${user.name || email} dibekukan.` : `Akun ${user.name || email} diaktifkan kembali.`);
+  openOwnerFreezeAccountModal(freezeBtn.dataset.ownerFreeze);
 });
 
 document.getElementById("employeePendingList")?.addEventListener("click", (event) => {
@@ -2864,6 +2891,27 @@ document.getElementById("ownerModal").addEventListener("click", async (event) =>
     closeOwnerModal();
     renderOwnerEmployees();
     showToast(`Akun ${user.name || email} dihapus.`);
+    return;
+  }
+  const freezeConfirm = event.target.closest("[data-owner-account-freeze-confirm]");
+  if (freezeConfirm) {
+    const email = freezeConfirm.dataset.ownerAccountFreezeConfirm.toLowerCase();
+    const currentEmail = String(ownerCurrentSession().email || "").toLowerCase();
+    const users = ownerUsers();
+    const user = users[email];
+    if (!user || user.deleted || email === currentEmail) { closeOwnerModal(); return; }
+    const effectiveRole = user.role;
+    const frozen = user.frozen !== true;
+    const activeOwners = getAllManagedAccounts().filter((acc) => acc.role === "pemilik" && acc.approved && acc.frozen !== true);
+    if (effectiveRole === "pemilik" && frozen && activeOwners.length <= 1) {
+      closeOwnerModal();
+      return showToast("Pemilik terakhir tidak bisa dibekukan.");
+    }
+    users[email] = { ...user, role: effectiveRole, approved: true, frozen };
+    localStorage.setItem("webkasir_users", JSON.stringify(users));
+    closeOwnerModal();
+    renderOwnerEmployees();
+    showToast(frozen ? `Akun ${user.name || email} dibekukan.` : `Akun ${user.name || email} diaktifkan kembali.`);
   }
 });
 

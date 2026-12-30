@@ -811,7 +811,7 @@ body.arc-open .backdrop {
 .chip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 .chip.active { background: var(--maroon); color: #fff; box-shadow: 3px 3px 0 var(--ink); }
 
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .item {
   padding: 12px 12px 14px;
   display: flex;
@@ -826,19 +826,32 @@ body.arc-open .backdrop {
   animation: pxWiggle 0.45s ease-in-out;
 }
 .thumb {
-  height: 126px;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 4;
   border-radius: 10px;
   border: 2.5px solid var(--ink);
   background:
     linear-gradient(135deg, #fff6df 25%, #ffebb8 25%, #ffebb8 50%, #fff6df 50%, #fff6df 75%, #ffebb8 75%);
   background-size: 20px 20px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 .thumb svg.px-food-sprite { width: 84px; height: 84px; filter: drop-shadow(3px 3px 0 rgba(26, 22, 20, 0.22)); }
 .thumb svg { width: 78%; height: 100%; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  object-fit: cover;
+  object-position: center 58%;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.item:hover .thumb img { transform: scale(1.04); }
 .thumb > span { font-size: 54px; }
 .item h3 { font-size: 17px; font-weight: 700; margin: 12px 2px 4px; }
 .item p { font-size: 12px; color: var(--muted); margin: 0 2px; line-height: 1.35; min-height: 33px; }
@@ -918,12 +931,23 @@ body.arc-open .backdrop {
   border-radius: 8px;
   border: 2px solid var(--ink);
   background: var(--gold-soft);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
 }
 .ci__thumb svg { width: 42px; height: 42px; }
-.ci__thumb img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.ci__thumb img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: center 58%;
+}
 .ci__info { flex: 1; min-width: 0; padding-right: 68px; }
 .ci__info b { display: block; font-size: 14px; }
 .ci__info small { display: block; font-size: 11px; color: var(--muted); margin: 3px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1341,22 +1365,35 @@ body.arc-open .backdrop {
   transform: translate(-2px, -3px);
 }
 .owner-product-card__thumb {
-  height: 142px;
+  width: 100%;
+  aspect-ratio: 5 / 4;
   position: relative;
   border-bottom: 2.5px solid var(--ink);
   background: linear-gradient(135deg, #fff6df 25%, #ffebb8 25%, #ffebb8 50%, #fff6df 50%, #fff6df 75%, #ffebb8 75%);
   background-size: 20px 20px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
-.owner-product-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.owner-product-card__thumb img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  object-fit: cover;
+  object-position: center 58%;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.owner-product-card:hover .owner-product-card__thumb img { transform: scale(1.04); }
 .owner-product-card__thumb svg.px-food-sprite { width: 88px; height: 88px; filter: drop-shadow(3px 3px 0 rgba(26, 22, 20, 0.22)); }
 .owner-product-emoji { font-size: 56px; line-height: 1; }
 .owner-product-card__cat {
   position: absolute;
   top: 10px;
   left: 10px;
+  z-index: 2;
   padding: 3px 9px;
   border: 2px solid var(--ink);
   border-radius: 999px;
@@ -1371,6 +1408,7 @@ body.arc-open .backdrop {
   position: absolute;
   top: 10px;
   right: 10px;
+  z-index: 2;
   width: 28px;
   height: 28px;
   border: 2.5px solid var(--ink);
@@ -2059,7 +2097,7 @@ body.ai-drawer-open .ai-fab { opacity: 0; pointer-events: none; transform: scale
   .content { padding: 18px 14px 50px; }
   .order { padding: 14px 14px 50px; }
   .grid { gap: 10px; }
-  .thumb { height: 104px; }
+  .thumb { aspect-ratio: 4 / 3; }
   .thumb svg.px-food-sprite { width: 68px; height: 68px; }
   .sec-head { flex-direction: column; align-items: flex-start; }
   .owner-history-controls label { width: 100%; height: auto; padding: 8px 10px; flex-wrap: wrap; }
@@ -3607,6 +3645,7 @@ html {
   position: absolute;
   top: 8px;
   left: 8px;
+  z-index: 2;
   padding: 2px 7px;
   border: 1.5px solid var(--ink);
   border-radius: 6px;

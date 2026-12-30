@@ -336,6 +336,39 @@
     }
   }
 
+  function promptResetDemo() {
+    openActionModal(
+      "Reset Data Demo",
+      `<div class="ai-action-warn"><strong>Perhatian:</strong> Semua pesanan, persetujuan, dan riwayat agen akan dikembalikan ke data awal demo.</div>
+       <p class="ai-action-desc">Apakah Anda yakin ingin mereset seluruh data demo sekarang?</p>
+       <div class="ai-action-footer">
+         <button type="button" class="owner-outline-btn" data-ai-action-close>Batal</button>
+         <button type="button" class="owner-danger-btn" data-ai-confirm-reset>Ya, Reset Demo</button>
+       </div>`
+    );
+  }
+
+  async function executeResetDemo(btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Mereset...";
+    }
+    try {
+      await api("/api/demo/reset", { method: "POST", body: {} });
+      await window.WebKasirSync?.refresh?.();
+      window.dispatchEvent(new Event("demoreset"));
+      closeActionModal();
+      notify("Data demo berhasil dikembalikan ke awal.");
+      await refreshAll({ showSkeleton: true });
+    } catch (err) {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = "Ya, Reset Demo";
+      }
+      notify(err.message || "Gagal mereset demo.");
+    }
+  }
+
   // Stok fisik dan riwayat pemasok
   async function loadDataView() {
     const box = $("aiDataResult");
@@ -837,17 +870,7 @@
     if (act === "refresh-data") loadDataView();
     if (act === "refresh-logs") loadLogs();
     if (act === "reset-drawer") resetDrawerGeometry();
-    if (act === "reset-demo") {
-      if (!window.confirm("Kembalikan semua data demo ke awal? Pesanan, persetujuan, dan riwayat agen milik penguji lain juga ikut terhapus.")) return;
-      try {
-        await api("/api/demo/reset", { method: "POST", body: {} });
-        window.dispatchEvent(new Event("demoreset"));
-        notify("Data demo berhasil direset.");
-        await refreshAll({ showSkeleton: true });
-      } catch (err) {
-        notify(err.message || "Gagal mereset demo.");
-      }
-    }
+    if (act === "reset-demo") return promptResetDemo();
   }
 
   view.addEventListener("click", handleAiClick);
@@ -856,7 +879,8 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (modal.classList.contains("is-open") || actionModal?.classList.contains("is-open")) return;
+    if (actionModal?.classList.contains("is-open")) return closeActionModal();
+    if (modal.classList.contains("is-open")) return closeKeyModal();
     if (drawer?.classList.contains("is-open")) closeDrawer();
   });
 
@@ -871,6 +895,8 @@
     if (confirmClosing) return executeApprove(confirmClosing.dataset.aiConfirmClosing, "daily_closing");
     const confirmReject = e.target.closest("[data-ai-confirm-reject]");
     if (confirmReject) return executeReject(confirmReject.dataset.aiConfirmReject);
+    const confirmReset = e.target.closest("[data-ai-confirm-reset]");
+    if (confirmReset) return executeResetDemo(confirmReset);
   });
 
   window.addEventListener("ownerviewshow", (e) => {

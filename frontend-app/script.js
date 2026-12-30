@@ -1022,7 +1022,7 @@ window.addEventListener("pageshow", () => setButtonsDisabled(false));
 
   function syncToggleUI() {
     if (!toggleBtn) return;
-    toggleBtn.textContent = isNight ? "☾ MALAM" : "☀ SIANG";
+    toggleBtn.textContent = isNight ? "MALAM" : "SIANG";
     toggleBtn.setAttribute("aria-pressed", String(isNight));
     toggleBtn.classList.toggle("is-night", isNight);
   }
